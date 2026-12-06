@@ -41,7 +41,6 @@
                 line-height: 20px;
             }
 
-            /* The header and the search band share one dark background */
             .site-top {
                 background: #0B1220;
             }
@@ -101,7 +100,6 @@
                 font-weight: 600;
             }
 
-            /* Lighter on hover, so the link shows it can be clicked even as the current page */
             .site-nav a:hover {
                 background: rgba(255, 255, 255, 0.2);
             }
@@ -161,7 +159,6 @@
         @stack('css')
     </head>
     <body>
-        {{-- The header and the page's top band (the search) share one photo background --}}
         <div class="site-top">
         <header class="site-header">
             <div class="site-header-inner">

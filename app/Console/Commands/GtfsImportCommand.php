@@ -355,7 +355,7 @@ class GtfsImportCommand extends Command
             return static::NAME_ALIASES[$name];
         }
 
-        // Already mixed case, e.g. "SunU-Monash"
+        // Already mixed case, keep as is
         if ($name !== Str::upper($name)) {
             return $name;
         }

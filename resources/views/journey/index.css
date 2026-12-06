@@ -2,7 +2,6 @@
     display: none !important;
 }
 
-/* Search band: one white card on the dark band */
 .search-band {
     padding: 8px 32px 40px;
 }
@@ -98,7 +97,6 @@
     font: 700 12px/1 Inter, sans-serif;
 }
 
-/* select2 fills the field, without its own border */
 .search-field .select2-container {
     flex: 1 1 auto;
     min-width: 0;
@@ -289,7 +287,6 @@
     outline-offset: 2px;
 }
 
-/* Results column and map */
 .journey-main {
     display: flex;
     flex-wrap: wrap;
@@ -726,7 +723,6 @@
     box-shadow: 0 0 0 10px #FFFFFF, 0 4px 16px 10px rgba(15, 23, 42, 0.15);
 }
 
-/* Lines legend */
 .lines {
     width: 100%;
     max-width: 1280px;
@@ -773,7 +769,6 @@
     font-weight: 700;
 }
 
-/* Phones and small tablets: the mobile mockup */
 /* Up to 1180px the desktop form row and the map beside the results don't fit */
 @media (max-width: 1179.98px) {
     .search-band {

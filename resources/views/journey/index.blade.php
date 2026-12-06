@@ -66,7 +66,6 @@
 
             <div class="search-group search-leave">
                 <label for="at" class="search-label">{{ __('Leave') }}</label>
-                {{-- The same select2 field as From and To, so its list looks the same too --}}
                 <div @class(['search-field', 'is-invalid' => $errors->has('at')])>
                     <svg class="search-leave-clock" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
                     <x-select2 name="at" data-minimum-results-for-search="-1" :options="['' => __('Now · :time', ['time' => $now->format('D g:i A')])] + $leaveTimes->all()" :selected="old('at', request('at'))" />
@@ -93,7 +92,6 @@
     @if ($journeys)
         <main class="journey-main" x-data="JourneyResults">
             <section class="journey-results" aria-label="{{ __('Route options') }}">
-                {{-- Names the search, so a new result is clearly the route just asked for --}}
                 <div class="results-head">
                     <h1>{{ trans_choice(':count route|:count routes', count($journeys)) }} · {{ request('from') }} → {{ request('to') }}</h1>
                     <span class="sub">{{ __('Leaving :time · estimates from published schedules', ['time' => $journeys[0]['arrive_at']->copy()->subSeconds($journeys[0]['total_seconds'])->format('D g:i A')]) }}</span>
@@ -167,7 +165,6 @@
                             </div>
                         </div>
 
-                        {{-- Phones: one compact heading above the timeline --}}
                         <div class="route-summary-mobile">
                             <h2>{{ $summary }}</h2>
                             <span class="num">{{ $start->format('g:i') }} → {{ $journey['arrive_at']->format('g:i') }}</span>

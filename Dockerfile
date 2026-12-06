@@ -1,4 +1,3 @@
-# FrankenPHP: PHP and a web server in one image
 FROM dunglas/frankenphp:1-php8.3
 
 RUN install-php-extensions zip opcache
