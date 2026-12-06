@@ -113,7 +113,12 @@
                 @endif
 
                 {{-- Phones: the options as tabs-like buttons above one timeline; none needed for one route --}}
-                <div @class(['route-tabs', 'd-none' => count($journeys) === 1]) role="group" aria-label="{{ __('Route options') }}">
+                {{-- Arrows and an edge fade show only on a side with more routes to swipe to --}}
+                <div @class(['route-tabs-wrap', 'd-none' => count($journeys) === 1]) x-bind:class="{ 'has-more-left': tabsLeft, 'has-more-right': tabsRight }">
+                <button type="button" class="route-tabs-arrow is-left" x-show="tabsLeft" x-cloak x-on:click="scrollTabs(-1)" aria-label="{{ __('Earlier routes') }}">
+                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </button>
+                <div class="route-tabs" role="group" aria-label="{{ __('Route options') }}" x-ref="tabs" x-on:scroll.debounce.50ms="updateTabs()">
                     @foreach ($journeys as $journey)
                         <button type="button" @class(['route-tab', 'is-selected' => $loop->first]) x-bind:class="{ 'is-selected': selected === {{ $loop->index }} }" x-bind:aria-pressed="selected === {{ $loop->index }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}" x-on:click="select({{ $loop->index }})">
                             <span class="route-tab-top">
@@ -133,6 +138,10 @@
                             <span class="sub d-block">{{ __('Arrive :time', ['time' => $journey['arrive_at']->format('g:i A')]) }}</span>
                         </button>
                     @endforeach
+                </div>
+                <button type="button" class="route-tabs-arrow is-right" x-show="tabsRight" x-cloak x-on:click="scrollTabs(1)" aria-label="{{ __('More routes') }}">
+                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </button>
                 </div>
 
                 @foreach ($journeys as $journey)

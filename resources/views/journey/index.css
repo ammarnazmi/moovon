@@ -349,7 +349,7 @@
 }
 
 .results-note,
-.route-tabs,
+.route-tabs-wrap,
 .route-summary-mobile {
     display: none;
 }
@@ -937,13 +937,62 @@
         font-size: 12px;
     }
 
+    .route-tabs-wrap {
+        display: block;
+        position: relative;
+    }
+
     .route-tabs {
         display: grid;
         grid-auto-columns: minmax(120px, 1fr);
         grid-auto-flow: column;
         gap: 8px;
         overflow-x: auto;
+        scroll-snap-type: x proximity;
         scrollbar-width: none;
+    }
+
+    .route-tab {
+        scroll-snap-align: start;
+    }
+
+    /* Cards fade out at an edge with more routes beyond it */
+    .has-more-right .route-tabs {
+        mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+    }
+
+    .has-more-left .route-tabs {
+        mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent);
+    }
+
+    .has-more-left.has-more-right .route-tabs {
+        mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+    }
+
+    .route-tabs-arrow {
+        position: absolute;
+        top: 50%;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border: 1px solid #E5E7EB;
+        border-radius: 999px;
+        background: #FFFFFF;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15);
+        color: #0F172A;
+        transform: translateY(-50%);
+    }
+
+    .route-tabs-arrow.is-left {
+        left: -4px;
+    }
+
+    .route-tabs-arrow.is-right {
+        right: -4px;
     }
 
     .route-tab {

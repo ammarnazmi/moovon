@@ -46,6 +46,8 @@ document.addEventListener('alpine:init', () => {
             selected: 0,
             open: false,
             mapLoading: false,
+            tabsLeft: false,
+            tabsRight: false,
 
             init() {
                 map = L.map(this.$refs.map);
@@ -60,8 +62,30 @@ document.addEventListener('alpine:init', () => {
                 layer = L.featureGroup().addTo(map);
 
                 // Refit when the window resizes, e.g. a tablet turned to landscape shows the map beside the results
-                window.addEventListener('resize', () => this.resize());
-                this.$nextTick(() => this.draw());
+                window.addEventListener('resize', () => {
+                    this.resize();
+                    this.updateTabs();
+                });
+                this.$nextTick(() => {
+                    this.draw();
+                    this.updateTabs();
+                });
+            },
+
+            // Whether the phone's route tabs have more to swipe to on each side (1px slack for rounding)
+            updateTabs() {
+                const tabs = this.$refs.tabs;
+
+                this.tabsLeft = tabs.scrollLeft > 1;
+                this.tabsRight = tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 1;
+            },
+
+            scrollTabs(direction) {
+                const tabs = this.$refs.tabs;
+
+                const instant = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+                tabs.scrollBy({ left: direction * tabs.clientWidth * 0.8, behavior: instant ? 'auto' : 'smooth' });
             },
 
             select(index) {
