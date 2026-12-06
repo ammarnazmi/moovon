@@ -155,6 +155,69 @@
     background: #1E2DA8;
 }
 
+.search-submit {
+    position: relative;
+}
+
+.search-submit[aria-busy='true'] {
+    background: #1E2DA8;
+    cursor: progress;
+}
+
+.search-submit[aria-busy='true'] .search-submit-label {
+    visibility: hidden;
+}
+
+.search-submit .spinner {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+}
+
+.spinner {
+    width: 18px;
+    height: 18px;
+    border: 3px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #FFFFFF;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* While a search loads, the old results fade so they aren't mistaken for the new ones */
+.is-searching .journey-main {
+    opacity: 0.4;
+    pointer-events: none;
+    transition: opacity 0.2s;
+}
+
+/* New results fade in, a cue that they are fresh. Opacity only: a transform here would
+   make the fixed Map button and map position against this box while it animates */
+.journey-main {
+    animation: results-in 0.35s ease-out;
+}
+
+@keyframes results-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .journey-main {
+        animation: none;
+    }
+
+    .spinner {
+        animation-duration: 2s;
+    }
+}
+
 .search-swap:focus-visible,
 .search-select:focus-visible,
 .search-submit:focus-visible,
@@ -190,8 +253,8 @@
 
 .results-head {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
+    flex-direction: column;
+    gap: 2px;
 }
 
 .results-head h1 {
@@ -572,6 +635,33 @@
     display: none;
 }
 
+/* A spinner in a white badge over the map; clicks pass through, so Close still works */
+.map-loading {
+    position: absolute;
+    inset: 0;
+    z-index: 1001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    /* Waits a moment before appearing, so cached tiles (a few ms) don't make it flicker */
+    animation: map-loading-in 0.15s 0.25s both;
+}
+
+@keyframes map-loading-in {
+    from {
+        opacity: 0;
+    }
+}
+
+.map-loading .spinner {
+    width: 28px;
+    height: 28px;
+    border-color: rgba(43, 63, 214, 0.25);
+    border-top-color: #2B3FD6;
+    box-shadow: 0 0 0 10px #FFFFFF, 0 4px 16px 10px rgba(15, 23, 42, 0.15);
+}
+
 /* Lines legend */
 .lines {
     width: 100%;
@@ -709,7 +799,6 @@
         border-radius: 999px;
         font-size: 15px;
     }
-
     .journey-main {
         display: block;
         padding: 16px;

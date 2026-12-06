@@ -17,7 +17,7 @@
 
 @section('content')
     <section class="search-band">
-        <form class="search-card" method="GET" action="{{ route('journey.index') }}" x-data="JourneyForm">
+        <form class="search-card" method="GET" action="{{ route('journey.index') }}" x-data="JourneyForm" x-on:submit="search()">
             <div class="search-stations">
                 <div class="search-group">
                     <label for="from" class="search-label">{{ __('From') }}</label>
@@ -69,16 +69,23 @@
                 @enderror
             </div>
 
-            <button type="submit" class="search-submit">{{ __('Find route') }}</button>
+            {{-- Not disabled while busy: the browser's Stop button would leave it stuck, and searching again is harmless --}}
+            {{-- While busy the label stays (invisible) so the button keeps its size, and the spinner sits on top --}}
+            <button type="submit" class="search-submit" x-bind:aria-busy="searching">
+                <span class="search-submit-label">{{ __('Find route') }}</span>
+                <span class="spinner" x-show="searching" x-cloak aria-hidden="true"></span>
+                <span class="sr-only" x-show="searching" x-cloak>{{ __('Finding routes…') }}</span>
+            </button>
         </form>
     </section>
 
     @if ($journeys)
         <main class="journey-main" x-data="JourneyResults">
             <section class="journey-results" aria-label="{{ __('Route options') }}">
+                {{-- Names the search, so a new result is clearly the route just asked for --}}
                 <div class="results-head">
-                    <h1>{{ trans_choice(':count route|:count routes', count($journeys)) }}</h1>
-                    <span class="sub">{{ __('Estimates from published schedules') }}</span>
+                    <h1>{{ trans_choice(':count route|:count routes', count($journeys)) }} · {{ request('from') }} → {{ request('to') }}</h1>
+                    <span class="sub">{{ __('Leaving :time · estimates from published schedules', ['time' => $journeys[0]['arrive_at']->copy()->subSeconds($journeys[0]['total_seconds'])->format('D g:i A')]) }}</span>
                 </div>
 
                 {{-- Phones: the options as tabs-like buttons above one timeline --}}
@@ -241,6 +248,11 @@
                 </div>
                 <button type="button" class="map-expand" x-show="!open" x-on:click="openMap()">{{ __('Expand map') }}</button>
                 <div class="journey-map" x-ref="map"></div>
+                {{-- Shown while map tiles download, e.g. the first time the map opens on a phone --}}
+                <div class="map-loading" x-show="mapLoading" x-cloak role="status">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span class="sr-only">{{ __('Loading map…') }}</span>
+                </div>
             </aside>
 
             <button type="button" class="map-fab" x-show="!open" x-on:click="openMap()">

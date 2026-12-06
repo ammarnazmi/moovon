@@ -2,8 +2,12 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('JourneyForm', () => ({
         // Line ids of the station picked in each field, for its line icons
         lines: { from: [], to: [] },
+        searching: false,
 
         init() {
+            // Back/forward restores the page from cache mid-search, so clear the busy state there
+            window.addEventListener('pageshow', (event) => event.persisted && this.done());
+
             ['from', 'to'].forEach((name) => {
                 const select = this.$root.elements[name];
                 const update = () => (this.lines[name] = PageData.stationLines[select.value] || []);
@@ -12,6 +16,17 @@ document.addEventListener('alpine:init', () => {
                 // select2 fires jQuery events, which Alpine's x-on doesn't see
                 $(select).on('change', update);
             });
+        },
+
+        // The search is a full page load, which can take seconds on a cold server: show it's working
+        search() {
+            this.searching = true;
+            document.body.classList.add('is-searching');
+        },
+
+        done() {
+            this.searching = false;
+            document.body.classList.remove('is-searching');
         },
 
         swap() {
@@ -30,13 +45,18 @@ document.addEventListener('alpine:init', () => {
         return {
             selected: 0,
             open: false,
+            mapLoading: false,
 
             init() {
                 map = L.map(this.$refs.map);
                 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
                     maxZoom: 19,
                     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-                }).addTo(map);
+                })
+                    // Leaflet fires "load" once every visible tile has arrived (or failed), so the spinner can't get stuck
+                    .on('loading', () => (this.mapLoading = true))
+                    .on('load', () => (this.mapLoading = false))
+                    .addTo(map);
                 layer = L.featureGroup().addTo(map);
 
                 // Refit when the window resizes, e.g. a tablet turned to landscape shows the map beside the results
