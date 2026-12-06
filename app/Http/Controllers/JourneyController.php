@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Line;
-use App\Models\Station;
 use App\Services\RouteFinderService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -35,9 +33,8 @@ class JourneyController extends Controller
             return response()->json(['journeys' => $journeys]);
         }
 
-        $stationsByName = Station::query()
-            ->with('line')
-            ->get()
+        // From the finder's cached network, so the page doesn't reload every station
+        $stationsByName = $finder->stations()
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
             ->groupBy('name');
         $places = $stationsByName->map(fn ($stations, $name) => $name . ' (' . $stations->pluck('line.code')->unique()->implode(', ') . ')');
@@ -49,7 +46,7 @@ class JourneyController extends Controller
             'keywords' => $keywords,
             // So each field can show the line icons of the station picked in it
             'stationLines' => $stationsByName->map(fn ($stations) => $stations->pluck('line_id')->unique()->values()),
-            'lines' => Line::query()->orderBy('category')->orderBy('name')->get(),
+            'lines' => $finder->lines()->sortBy([['category', 'asc'], ['name', 'asc']])->values(),
             'leaveTimes' => $leaveTimes->mapWithKeys(fn ($time) => [$time => $now->copy()->setTimeFromTimeString($time)->format('g:i A')]),
             'now' => $now,
             'journeys' => $journeys,

@@ -4,7 +4,7 @@
 
 @push('css')
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
-    <link rel="stylesheet" href="{{ asset('views/journey/index.css') }}" />
+    <link rel="stylesheet" href="{{ asset('views/journey/index.css') }}?v={{ filemtime(resource_path('views/journey/index.css')) }}" />
 @endpush
 
 @php
@@ -304,5 +304,5 @@
     <script>
         window.PageData = { journeys: @json($mapJourneys), stationLines: @json($stationLines) };
     </script>
-    <script src="{{ asset('views/journey/index.js') }}"></script>
+    <script src="{{ asset('views/journey/index.js') }}?v={{ filemtime(resource_path('views/journey/index.js')) }}"></script>
 @endpush

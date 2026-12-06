@@ -16,7 +16,9 @@ RUN mkdir -p storage/logs storage/framework/cache/data storage/framework/session
     && composer dump-autoload --optimize --no-dev \
     && php artisan package:discover
 
-# The timetables live in the image; the weekly GitHub Action redeploys without the build cache to refresh them
+# The timetables live in the image; the weekly GitHub Action redeploys without the build cache to refresh them.
+# gtfs:import also writes the route network to the file cache, so it ships in the image and no request rebuilds it
+ENV CACHE_STORE=file
 RUN touch database/database.sqlite \
     && php artisan migrate --force \
     && php artisan gtfs:import
@@ -33,7 +35,6 @@ ENV PORT=80 \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
     SESSION_DRIVER=cookie \
-    CACHE_STORE=array \
     QUEUE_CONNECTION=sync
 
 CMD ["frankenphp", "run", "--config", "/app/docker/Caddyfile"]

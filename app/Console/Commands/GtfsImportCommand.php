@@ -6,6 +6,7 @@ use App\Models\Headway;
 use App\Models\Line;
 use App\Models\Segment;
 use App\Models\Station;
+use App\Services\RouteFinderService;
 use Database\Seeders\ErlSeeder;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -74,6 +75,8 @@ class GtfsImportCommand extends Command
             Segment::count(),
             Headway::count()
         ));
+
+        RouteFinderService::refreshCache();
 
         return self::SUCCESS;
     }

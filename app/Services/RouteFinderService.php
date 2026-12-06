@@ -8,6 +8,7 @@ use App\Models\Segment;
 use App\Models\Station;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use SplPriorityQueue;
 
 class RouteFinderService
@@ -21,8 +22,12 @@ class RouteFinderService
     // So large that one change less always wins, and time only breaks ties
     public const FEWEST_TRANSFERS_PENALTY_SECONDS = 3600;
 
+    // The network only changes when gtfs:import runs, which rebuilds this cache entry
+    public const CACHE_KEY = 'rail-network';
+
     protected Collection $stations;
     protected Collection $lines;
+    protected array $edges;
     protected Collection $headways;
     protected CarbonInterface $at;
 
@@ -57,8 +62,7 @@ class RouteFinderService
      */
     public function find(string $fromName, string $toName, CarbonInterface $at, string|null $toLineId = null, int $transferPenalty = 0): null|array
     {
-        $this->stations = Station::all()->keyBy('id');
-        $this->lines = Line::all()->keyBy('id');
+        $this->loadNetwork();
         $this->headways = Headway::query()->where('service_id', static::serviceId($at))->get();
         $this->at = $at;
 
@@ -72,7 +76,7 @@ class RouteFinderService
             return null;
         }
 
-        $edges = $this->edges();
+        $edges = $this->edges;
         // A state is a station plus the train we're on there ('' on the platform), so a through train isn't lost to a walk-in
         $dist = [];
         $time = [];
@@ -131,9 +135,65 @@ class RouteFinderService
     }
 
     /**
+     * Get every station keyed by id, each with its line loaded.
+     */
+    public function stations(): Collection
+    {
+        $this->loadNetwork();
+
+        return $this->stations;
+    }
+
+    /**
+     * Get every line keyed by id.
+     */
+    public function lines(): Collection
+    {
+        $this->loadNetwork();
+
+        return $this->lines;
+    }
+
+    /**
+     * Rebuild the cached network from the database, after the timetables change.
+     */
+    public static function refreshCache(): void
+    {
+        Cache::forget(static::CACHE_KEY);
+        (new static())->loadNetwork();
+    }
+
+    /**
+     * Load the stations, lines and graph once per instance, from the cache when it has them.
+     */
+    protected function loadNetwork(): void
+    {
+        if (isset($this->edges)) {
+            return;
+        }
+
+        // Plain arrays, since the cache is set not to store objects (cache.serializable_classes)
+        $network = Cache::rememberForever(static::CACHE_KEY, function () {
+            $stations = Station::all()->keyBy('id');
+
+            return [
+                'stations' => $stations->map->getAttributes()->values()->all(),
+                'lines' => Line::all()->map->getAttributes()->all(),
+                'edges' => static::edges($stations),
+            ];
+        });
+
+        $this->lines = Line::hydrate($network['lines'])->keyBy('id');
+        $this->stations = Station::hydrate($network['stations'])
+            ->each(fn (Station $station) => $station->setRelation('line', $this->lines[$station->line_id]))
+            ->keyBy('id');
+        $this->edges = $network['edges'];
+    }
+
+    /**
      * Build the graph: rides along each line, and walks between interchange platforms.
      */
-    protected function edges(): array
+    protected static function edges(Collection $stations): array
     {
         $edges = [];
 
@@ -148,8 +208,8 @@ class RouteFinderService
             ];
         }
 
-        foreach ($this->stations as $a) {
-            foreach ($this->stations as $b) {
+        foreach ($stations as $a) {
+            foreach ($stations as $b) {
                 if ($a->line_id === $b->line_id) {
                     continue;
                 }

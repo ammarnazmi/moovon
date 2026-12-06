@@ -6,7 +6,9 @@ use App\Console\Commands\GtfsImportCommand;
 use App\Models\Headway;
 use App\Models\Segment;
 use App\Models\Station;
+use App\Services\RouteFinderService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 use ZipArchive;
@@ -41,7 +43,12 @@ class GtfsImportTest extends TestCase
             ])),
         ]);
 
+        // A network cached before the import must not outlive it
+        Cache::forever(RouteFinderService::CACHE_KEY, ['stations' => [], 'lines' => [], 'edges' => []]);
+
         $this->artisan('gtfs:import')->assertSuccessful();
+
+        $this->assertCount(Station::count(), Cache::get(RouteFinderService::CACHE_KEY)['stations']);
 
         $this->assertSame('Mid Valley', Station::find('19200-SRL')->name);
         $this->assertNull(Station::find('19100-ETS'), 'Only Klang Valley Komuter lines are imported');
