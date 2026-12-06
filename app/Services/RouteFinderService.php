@@ -32,18 +32,22 @@ class RouteFinderService
     protected CarbonInterface $at;
 
     /**
-     * For each line that serves the destination, find its fastest journey and the one with fewest transfers, fastest first.
+     * For each line that serves the start or the destination, find its fastest journey and the one with fewest transfers, fastest first.
      * Plus the plain fastest journey, which may simply be a walk to a station next door.
      */
     public function options(string $fromName, string $toName, CarbonInterface $at): array
     {
-        $options = Station::query()
-            ->where('name', $toName)
-            ->distinct()
-            ->pluck('line_id')
-            ->crossJoin([0, static::FEWEST_TRANSFERS_PENALTY_SECONDS])
-            ->push([null, 0])
-            ->map(fn ($pair) => $this->find($fromName, $toName, $at, $pair[0], $pair[1]))
+        $lines = fn ($name) => Station::query()->where('name', $name)->distinct()->pluck('line_id');
+        // Each search is [arrival line, departure line, transfer penalty]
+        $searches = collect([[null, null, 0]]);
+
+        foreach ([0, static::FEWEST_TRANSFERS_PENALTY_SECONDS] as $penalty) {
+            $lines($toName)->each(fn ($line) => $searches->push([$line, null, $penalty]));
+            $lines($fromName)->each(fn ($line) => $searches->push([null, $line, $penalty]));
+        }
+
+        $options = $searches
+            ->map(fn ($search) => $this->find($fromName, $toName, $at, $search[0], $search[2], $search[1]))
             ->filter()
             ->keyBy('signature');
 
@@ -66,16 +70,18 @@ class RouteFinderService
     /**
      * Find the fastest journey between two station names, or null if none.
      *
-     * With $toLineId, the journey must arrive on that line's platform by riding it.
+     * With $toLineId, the journey must arrive on that line's platform by riding it; with $fromLineId, leave from that line's platform by riding it.
      * With $transferPenalty, each change of train counts that much extra when choosing, but not in the times shown.
      */
-    public function find(string $fromName, string $toName, CarbonInterface $at, string|null $toLineId = null, int $transferPenalty = 0): null|array
+    public function find(string $fromName, string $toName, CarbonInterface $at, string|null $toLineId = null, int $transferPenalty = 0, string|null $fromLineId = null): null|array
     {
         $this->loadNetwork();
         $this->headways = Headway::query()->where('service_id', static::serviceId($at))->get();
         $this->at = $at;
 
-        $sources = $this->stations->where('name', $fromName)->keys();
+        $sources = $this->stations->where('name', $fromName)
+            ->when($fromLineId, fn ($stations) => $stations->where('line_id', $fromLineId))
+            ->keys();
         $targets = $this->stations->where('name', $toName)
             ->when($toLineId, fn ($stations) => $stations->where('line_id', $toLineId))
             ->keys()
@@ -115,6 +121,10 @@ class RouteFinderService
 
             foreach ($edges[$id] ?? [] as $edge) {
                 if ($toLineId && !$edge['ride'] && $targets->has($edge['to'])) {
+                    continue;
+                }
+
+                if ($fromLineId && !$edge['ride'] && $arrivedOn === '' && $sources->contains($id)) {
                     continue;
                 }
 
