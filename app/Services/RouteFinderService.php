@@ -1,0 +1,267 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Headway;
+use App\Models\Line;
+use App\Models\Segment;
+use App\Models\Station;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
+use SplPriorityQueue;
+
+class RouteFinderService
+{
+    // shortcut: fixed walking assumptions at interchanges; upgrade with real paid-link walking times if the feed adds transfers.txt
+    public const TRANSFER_BASE_SECONDS = 120;
+    public const TRANSFER_MAX_METRES = 350;
+    public const WALK_METRES_PER_SECOND = 1.0;
+    public const UNKNOWN_HEADWAY_SECONDS = 900;
+
+    // So large that one change less always wins, and time only breaks ties
+    public const FEWEST_TRANSFERS_PENALTY_SECONDS = 3600;
+
+    protected Collection $stations;
+    protected Collection $lines;
+    protected Collection $headways;
+    protected CarbonInterface $at;
+
+    /**
+     * For each line that serves the destination, find its fastest journey and the one with fewest transfers, fastest first.
+     */
+    public function options(string $fromName, string $toName, CarbonInterface $at): array
+    {
+        $options = Station::query()
+            ->where('name', $toName)
+            ->distinct()
+            ->pluck('line_id')
+            ->crossJoin([0, static::FEWEST_TRANSFERS_PENALTY_SECONDS])
+            ->map(fn ($pair) => $this->find($fromName, $toName, $at, $pair[0], $pair[1]))
+            ->filter()
+            ->keyBy('signature');
+
+        $minTransfers = $options->min('transfers');
+
+        return $options
+            ->map(fn ($option) => $option + ['fewest_transfers' => $option['transfers'] === $minTransfers])
+            ->sortBy('total_seconds')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Find the fastest journey between two station names, or null if none.
+     *
+     * With $toLineId, the journey must arrive on that line's platform by riding it.
+     * With $transferPenalty, each change of train counts that much extra when choosing, but not in the times shown.
+     */
+    public function find(string $fromName, string $toName, CarbonInterface $at, string|null $toLineId = null, int $transferPenalty = 0): null|array
+    {
+        $this->stations = Station::all()->keyBy('id');
+        $this->lines = Line::all()->keyBy('id');
+        $this->headways = Headway::query()->where('service_id', static::serviceId($at))->get();
+        $this->at = $at;
+
+        $sources = $this->stations->where('name', $fromName)->keys();
+        $targets = $this->stations->where('name', $toName)
+            ->when($toLineId, fn ($stations) => $stations->where('line_id', $toLineId))
+            ->keys()
+            ->flip();
+
+        if ($sources->isEmpty() || $targets->isEmpty() || $fromName === $toName) {
+            return null;
+        }
+
+        $edges = $this->edges();
+        // A state is a station plus the train we're on there ('' on the platform), so a through train isn't lost to a walk-in
+        $dist = [];
+        $time = [];
+        $boardings = [];
+        $prev = [];
+        $done = [];
+        $queue = new SplPriorityQueue();
+
+        foreach ($sources as $id) {
+            $dist["{$id}|"] = $time["{$id}|"] = $boardings["{$id}|"] = 0;
+            $queue->insert("{$id}|", 0);
+        }
+
+        while (!$queue->isEmpty()) {
+            $state = $queue->extract();
+
+            if (isset($done[$state])) {
+                continue;
+            }
+
+            $done[$state] = true;
+            [$id, $arrivedOn] = explode('|', $state, 2);
+
+            if ($targets->has($id)) {
+                return $this->journey($state, $prev, $time[$state]);
+            }
+
+            foreach ($edges[$id] ?? [] as $edge) {
+                if ($toLineId && !$edge['ride'] && $targets->has($edge['to'])) {
+                    continue;
+                }
+
+                $wait = 0;
+                $penalty = 0;
+                $boarding = $edge['ride'] && $edge['ride'] !== $arrivedOn;
+
+                if ($boarding) {
+                    $wait = intdiv($this->headway($edge['line_id'], $edge['direction_id']) ?? static::UNKNOWN_HEADWAY_SECONDS, 2);
+                    $penalty = $boardings[$state] > 0 ? $transferPenalty : 0;
+                }
+
+                $next = $edge['to'] . '|' . $edge['ride'];
+                $cost = $dist[$state] + $wait + $penalty + $edge['seconds'];
+
+                if ($cost < ($dist[$next] ?? PHP_INT_MAX)) {
+                    $dist[$next] = $cost;
+                    $time[$next] = $time[$state] + $wait + $edge['seconds'];
+                    $boardings[$next] = $boardings[$state] + ($boarding ? 1 : 0);
+                    $prev[$next] = ['state' => $state, 'from' => $id, 'edge' => $edge, 'wait' => $wait];
+                    $queue->insert($next, -$cost);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Build the graph: rides along each line, and walks between interchange platforms.
+     */
+    protected function edges(): array
+    {
+        $edges = [];
+
+        foreach (Segment::all() as $segment) {
+            $edges[$segment->from_station_id][] = [
+                'to' => $segment->to_station_id,
+                'seconds' => $segment->seconds,
+                'ride' => $segment->line_id . '|' . $segment->direction_id,
+                'line_id' => $segment->line_id,
+                'direction_id' => (int) $segment->direction_id,
+                'headsign' => $segment->headsign,
+            ];
+        }
+
+        foreach ($this->stations as $a) {
+            foreach ($this->stations as $b) {
+                if ($a->line_id === $b->line_id) {
+                    continue;
+                }
+
+                $metres = static::distance($a, $b);
+
+                if ($a->name === $b->name || $metres <= static::TRANSFER_MAX_METRES) {
+                    $edges[$a->id][] = [
+                        'to' => $b->id,
+                        'seconds' => static::TRANSFER_BASE_SECONDS + (int) round($metres / static::WALK_METRES_PER_SECOND),
+                        'ride' => null,
+                    ];
+                }
+            }
+        }
+
+        return $edges;
+    }
+
+    /**
+     * Turn the shortest path into ride and walk legs.
+     */
+    protected function journey(string $target, array $prev, int $totalSeconds): array
+    {
+        $steps = [];
+
+        for ($state = $target; isset($prev[$state]); $state = $prev[$state]['state']) {
+            array_unshift($steps, $prev[$state]);
+        }
+
+        $legs = [];
+
+        foreach ($steps as $step) {
+            $edge = $step['edge'];
+            $last = array_key_last($legs);
+
+            if ($edge['ride'] && $last !== null && ($legs[$last]['ride'] ?? null) === $edge['ride']) {
+                $legs[$last]['to'] = $this->stations[$edge['to']];
+                $legs[$last]['stops']++;
+                $legs[$last]['stations'][] = $this->stations[$edge['to']];
+                $legs[$last]['seconds'] += $edge['seconds'];
+            } elseif ($edge['ride']) {
+                $legs[] = [
+                    'type' => 'ride',
+                    'ride' => $edge['ride'],
+                    'line' => $this->lines[$edge['line_id']],
+                    'headsign' => $edge['headsign'],
+                    'headway_seconds' => $this->headway($edge['line_id'], $edge['direction_id']),
+                    'wait_seconds' => $step['wait'],
+                    'from' => $this->stations[$step['from']],
+                    'to' => $this->stations[$edge['to']],
+                    'stops' => 1,
+                    'stations' => [$this->stations[$step['from']], $this->stations[$edge['to']]],
+                    'seconds' => $edge['seconds'],
+                ];
+            } else {
+                $legs[] = [
+                    'type' => 'walk',
+                    'from' => $this->stations[$step['from']],
+                    'to' => $this->stations[$edge['to']],
+                    'seconds' => $edge['seconds'],
+                ];
+            }
+        }
+
+        $rides = array_filter($legs, fn ($leg) => $leg['type'] === 'ride');
+
+        return [
+            'legs' => $legs,
+            'signature' => implode(' ', array_map(fn ($leg) => "{$leg['ride']}:{$leg['from']->id}-{$leg['to']->id}", $rides)),
+            'transfers' => max(0, count($rides) - 1),
+            'total_seconds' => $totalSeconds,
+            'arrive_at' => $this->at->copy()->addSeconds($totalSeconds),
+        ];
+    }
+
+    /**
+     * Get the headway of a line and direction at the journey time, or null outside operating hours.
+     */
+    protected function headway(string $lineId, int $directionId): null|int
+    {
+        $seconds = $this->at->secondsSinceMidnight();
+
+        return $this->headways->first(
+            fn ($headway) => $headway->line_id === $lineId &&
+            (int) $headway->direction_id === $directionId &&
+            $headway->start_seconds <= $seconds &&
+            $seconds < $headway->end_seconds
+        )?->headway_seconds;
+    }
+
+    /**
+     * Get the GTFS service id that runs on the given day.
+     */
+    public static function serviceId(CarbonInterface $at): string
+    {
+        return match (true) {
+            $at->isSaturday() => 'Sat',
+            $at->isSunday() => 'Sun',
+            default => 'MonFri',
+        };
+    }
+
+    /**
+     * Get the distance in metres between two stations (haversine).
+     */
+    public static function distance(Station $a, Station $b): float
+    {
+        $dLat = deg2rad($b->lat - $a->lat);
+        $dLon = deg2rad($b->lon - $a->lon);
+        $h = sin($dLat / 2) ** 2 + cos(deg2rad($a->lat)) * cos(deg2rad($b->lat)) * sin($dLon / 2) ** 2;
+
+        return 6371000 * 2 * asin(sqrt($h));
+    }
+}

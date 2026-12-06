@@ -1,0 +1,35 @@
+.journey-leg {
+    position: relative;
+    padding: 0 0 1.25rem 1.5rem;
+    border-left: 4px solid var(--line-color, #adb5bd);
+}
+
+.journey-leg:last-child {
+    padding-bottom: 0;
+}
+
+.journey-leg-walk {
+    border-left-style: dotted;
+}
+
+[x-cloak] {
+    display: none !important;
+}
+
+.journey-stops li {
+    position: relative;
+    padding: 0.15rem 0 0.15rem 1.25rem;
+}
+
+/* A dot per stop on the leg's line colour, like a line map */
+.journey-stops li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.5rem;
+    width: 0.7rem;
+    height: 0.7rem;
+    border: 2px solid var(--line-color);
+    border-radius: 50%;
+    background: #fff;
+}
