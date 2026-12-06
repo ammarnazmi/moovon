@@ -117,6 +117,19 @@ class JourneyTest extends TestCase
         $this->get('/?from=ALPHA&to=ALPHA')->assertSessionHasErrors('to');
     }
 
+    public function test_the_map_data_escapes_station_names(): void
+    {
+        Station::find('A1')->update(['name' => '<b>ALPHA</b>']);
+
+        // Leaflet renders tooltip text as HTML, so the map data (Blade's @json) must carry the name already escaped
+        $json = fn ($text) => trim(json_encode($text, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT), '"');
+
+        $this->get('/?' . http_build_query(['from' => '<b>ALPHA</b>', 'to' => 'OMEGA']))
+            ->assertOk()
+            ->assertSee('"name":"' . $json(e('<b>ALPHA</b>')), false)
+            ->assertDontSee($json('<b>ALPHA'), false);
+    }
+
     public function test_erl_connects_to_the_network_by_station_name(): void
     {
         $this->seed(ErlSeeder::class);

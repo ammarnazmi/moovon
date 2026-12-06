@@ -150,12 +150,12 @@
         @endforeach
 
         @if ($journeys)
-            <div class="modal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="journey-map-title" x-bind:class="{ 'd-block': open }" x-on:click.self="close()" x-on:keydown.escape.window="close()">
+            <div class="modal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="journey-map-title" x-bind:class="{ 'd-block': open }" x-on:click.self="close()" x-on:keydown.escape.window="close()" x-trap="open">
                 <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
                     <div class="modal-content">
                         <div class="modal-header">
                             <h5 class="modal-title" id="journey-map-title" x-text="title"></h5>
-                            <button type="button" class="close" aria-label="{{ __('Close') }}" x-ref="close" x-on:click="close()">
+                            <button type="button" class="close" aria-label="{{ __('Close') }}" x-on:click="close()">
                                 <span aria-hidden="true">&times;</span>
                             </button>
                         </div>
@@ -176,6 +176,8 @@
 @endsection
 
 @push('js')
+    {{-- Focus plugin for x-trap; must load before Alpine itself --}}
+    <script src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.14.9/dist/cdn.min.js" integrity="sha384-bKXNU7o2Y3Uk/F2PB6U0bMyGZf6pLDnePM70U7sTE3cXUQ+JLgzrr/kwipEh0p23" crossorigin="anonymous" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
     @php
         // Per option, its legs as coloured lines through station coordinates
@@ -183,7 +185,8 @@
             'walk' => $leg['type'] === 'walk',
             'color' => $leg['type'] === 'walk' ? '#6c757d' : '#' . $leg['line']->color,
             'stations' => collect($leg['stations'] ?? [$leg['from'], $leg['to']])->map(fn ($station) => [
-                'name' => $station->name,
+                // Escaped because Leaflet tooltips render text as HTML
+                'name' => e($station->name),
                 'lat' => (float) $station->lat,
                 'lon' => (float) $station->lon,
             ]),

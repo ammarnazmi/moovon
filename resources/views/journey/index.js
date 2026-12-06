@@ -8,26 +8,22 @@ document.addEventListener('alpine:init', () => {
             $(to).val(fromValue).trigger('change');
         },
     }));
-});
 
-document.addEventListener('alpine:init', () => {
     Alpine.data('JourneyResults', () => {
         // Leaflet objects stay outside Alpine's reactive state, which would wrap them in proxies
-        let map, layer, opener;
+        let map, layer;
 
         return {
             open: false,
             title: '',
 
             show(index, title) {
-                opener = document.activeElement;
                 this.title = title;
                 this.open = true;
                 document.body.classList.add('modal-open');
 
                 // Leaflet needs the modal visible to measure the map
                 this.$nextTick(() => {
-                    this.$refs.close.focus();
                     this.createMap();
                     map.invalidateSize();
                     this.draw(PageData.journeys[index]);
@@ -35,11 +31,8 @@ document.addEventListener('alpine:init', () => {
             },
 
             close() {
-                if (!this.open) return;
-
                 this.open = false;
                 document.body.classList.remove('modal-open');
-                opener?.focus();
             },
 
             createMap() {
@@ -50,12 +43,10 @@ document.addEventListener('alpine:init', () => {
                     maxZoom: 19,
                     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
                 }).addTo(map);
-                layer = L.layerGroup().addTo(map);
+                layer = L.featureGroup().addTo(map);
             },
 
             draw(legs) {
-                const points = [];
-
                 layer.clearLayers();
 
                 legs.forEach((leg) => {
@@ -68,8 +59,6 @@ document.addEventListener('alpine:init', () => {
                             .bindTooltip(station.name)
                             .addTo(layer);
                     });
-
-                    points.push(...latLngs);
                 });
 
                 const first = legs[0].stations[0];
@@ -81,7 +70,7 @@ document.addEventListener('alpine:init', () => {
                         .addTo(layer);
                 });
 
-                map.fitBounds(points, { padding: [32, 32] });
+                map.fitBounds(layer.getBounds(), { padding: [32, 32] });
             },
         };
     });
