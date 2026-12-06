@@ -72,6 +72,21 @@ class JourneyTest extends TestCase
         $this->assertSame(['ride'], array_column($options[1]['legs'], 'type'));
     }
 
+    public function test_routes_can_be_sorted_by_fewest_transfers(): void
+    {
+        // OMEGA also gets an A line platform: a slower ride with no change
+        Station::create(['id' => 'A4', 'line_id' => 'A', 'name' => 'OMEGA', 'lat' => 3.01, 'lon' => 101.0201]);
+        Segment::create(['line_id' => 'A', 'direction_id' => 0, 'headsign' => 'To A4', 'from_station_id' => 'A3', 'to_station_id' => 'A4', 'seconds' => 600]);
+        $search = ['from' => 'ALPHA', 'to' => 'OMEGA', 'at' => '08:00'];
+
+        $this->assertSame([1, 0], array_column($this->getJson(route('journey.index', $search))->json('journeys'), 'transfers'));
+        $this->assertSame([0, 1], array_column($this->getJson(route('journey.index', $search + ['sort' => 'transfers']))->json('journeys'), 'transfers'));
+
+        $this->get(route('journey.index', $search + ['sort' => 'transfers']))
+            ->assertOk()
+            ->assertSee('<input type="hidden" name="sort" value="transfers" />', false);
+    }
+
     public function test_options_include_the_fewest_transfers_journey_even_when_a_walk_in_reaches_its_train_first(): void
     {
         // Like Salak Tinggi to TRX: START-K-BTS-Z-MID-Y-END is fastest, START-K-PJ-Y-END changes once,

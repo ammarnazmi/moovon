@@ -78,6 +78,11 @@
 
             {{-- Not disabled while busy: the browser's Stop button would leave it stuck, and searching again is harmless --}}
             {{-- While busy the label stays (invisible) so the button keeps its size, and the spinner sits on top --}}
+            {{-- A new search keeps the chosen order --}}
+            @if (request('sort') === 'transfers')
+                <input type="hidden" name="sort" value="transfers" />
+            @endif
+
             <button type="submit" class="search-submit" x-bind:aria-busy="searching">
                 <span class="search-submit-label">{{ __('Find routes') }}</span>
                 <span class="spinner" x-show="searching" x-cloak aria-hidden="true"></span>
@@ -90,6 +95,9 @@
 @section('content')
 
     @if ($journeys)
+        @php
+            $fastestSeconds = min(array_column($journeys, 'total_seconds'));
+        @endphp
         <main class="journey-main" x-data="JourneyResults">
             <section class="journey-results" aria-label="{{ __('Route options') }}">
                 <div class="results-head">
@@ -97,13 +105,20 @@
                     <span class="sub">{{ __('Leaving :time · estimates from published schedules', ['time' => $journeys[0]['arrive_at']->copy()->subSeconds($journeys[0]['total_seconds'])->format('D g:i A')]) }}</span>
                 </div>
 
+                @if (count($journeys) > 1)
+                    <nav class="route-sort" aria-label="{{ __('Sort routes') }}">
+                        <a href="{{ request()->fullUrlWithQuery(['sort' => null]) }}" @if (!$sort) aria-current="true" @endif>{{ __('Fastest') }}</a>
+                        <a href="{{ request()->fullUrlWithQuery(['sort' => 'transfers']) }}" @if ($sort) aria-current="true" @endif>{{ __('Fewest transfers') }}</a>
+                    </nav>
+                @endif
+
                 {{-- Phones: the options as tabs-like buttons above one timeline; none needed for one route --}}
                 <div @class(['route-tabs', 'd-none' => count($journeys) === 1]) role="group" aria-label="{{ __('Route options') }}">
                     @foreach ($journeys as $journey)
                         <button type="button" @class(['route-tab', 'is-selected' => $loop->first]) x-bind:class="{ 'is-selected': selected === {{ $loop->index }} }" x-bind:aria-pressed="selected === {{ $loop->index }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}" x-on:click="select({{ $loop->index }})">
                             <span class="route-tab-top">
                                 <span class="num route-tab-time">{{ $duration($journey) }}<small>{{ __('min') }}</small></span>
-                                @if ($loop->first && count($journeys) > 1)
+                                @if ($journey['total_seconds'] === $fastestSeconds && count($journeys) > 1)
                                     <span class="pill pill-fastest">{{ __('Fastest') }}</span>
                                 @endif
                                 @if ($noService($journey))
@@ -140,7 +155,7 @@
                             <div>
                                 <div class="route-pills">
                                     <span class="num route-time">{{ $duration($journey) }}<small>{{ __('min') }}</small></span>
-                                    @if ($loop->first && count($journeys) > 1)
+                                    @if ($journey['total_seconds'] === $fastestSeconds && count($journeys) > 1)
                                         <span class="pill pill-fastest">{{ __('Fastest') }}</span>
                                     @endif
                                     @if ($journey['fewest_transfers'])

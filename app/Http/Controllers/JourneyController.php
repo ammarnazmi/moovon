@@ -21,6 +21,7 @@ class JourneyController extends Controller
             'from' => [Rule::requiredIf($request->has('from')), 'nullable', 'string', Rule::exists('stations', 'name')],
             'to' => [Rule::requiredIf($request->has('to')), 'nullable', 'string', Rule::exists('stations', 'name'), 'different:from'],
             'at' => ['nullable', Rule::in($leaveTimes)],
+            'sort' => ['nullable', Rule::in(['transfers'])],
         ], [
             'from.required' => __('Choose the station you start from.'),
             'to.required' => __('Choose the station you are going to.'),
@@ -40,6 +41,10 @@ class JourneyController extends Controller
         $journeys = isset($validated['from'], $validated['to'])
             ? $finder->options($validated['from'], $validated['to'], $at)
             : [];
+
+        if (($validated['sort'] ?? null) === 'transfers') {
+            $journeys = collect($journeys)->sortBy([['transfers', 'asc'], ['total_seconds', 'asc']])->values()->all();
+        }
 
         if ($request->wantsJson()) {
             return response()->json(['journeys' => $journeys]);
@@ -63,6 +68,7 @@ class JourneyController extends Controller
             'leaveTimes' => $leaveTimes->sortBy(fn ($time) => $leaveAt($time)->timestamp)->mapWithKeys(fn ($time) => [$time => ($leaveAt($time)->isSameDay($now) ? __('Today') : __('Tomorrow')) . ' · ' . $leaveAt($time)->format('g:i A')]),
             'now' => $now,
             'journeys' => $journeys,
+            'sort' => $validated['sort'] ?? null,
             'searched' => isset($validated['from'], $validated['to']),
         ]);
     }
