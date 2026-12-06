@@ -86,6 +86,8 @@ class RouteFinderService
             ->when($toLineId, fn ($stations) => $stations->where('line_id', $toLineId))
             ->keys()
             ->flip();
+        $fromNamed = $this->stations->where('name', $fromName)->keys()->flip();
+        $toNamed = $this->stations->where('name', $toName)->keys()->flip();
 
         if ($sources->isEmpty() || $targets->isEmpty() || $fromName === $toName) {
             return null;
@@ -119,7 +121,17 @@ class RouteFinderService
                 return $this->journey($state, $prev, $time[$state]);
             }
 
+            // Reaching the destination on another line's platform means we've arrived, so don't go on from it
+            if ($toNamed->has($id)) {
+                continue;
+            }
+
             foreach ($edges[$id] ?? [] as $edge) {
+                // Coming back through the start is never worth showing
+                if ($fromNamed->has($edge['to'])) {
+                    continue;
+                }
+
                 if ($toLineId && !$edge['ride'] && $targets->has($edge['to'])) {
                     continue;
                 }

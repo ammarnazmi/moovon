@@ -72,6 +72,20 @@ class JourneyTest extends TestCase
         $this->assertSame(['ride'], array_column($options[1]['legs'], 'type'));
     }
 
+    public function test_a_journey_ends_at_the_first_platform_of_the_destination(): void
+    {
+        // Like Salak Tinggi to Bandar Tasik Selatan: GAMMA also has a B line platform, reached by riding past GAMMA to DELTA and back
+        Station::create(['id' => 'A4', 'line_id' => 'A', 'name' => 'DELTA', 'lat' => 3.03, 'lon' => 101.0]);
+        Station::create(['id' => 'B3', 'line_id' => 'B', 'name' => 'DELTA EAST', 'lat' => 3.03, 'lon' => 101.0009]);
+        Station::create(['id' => 'B4', 'line_id' => 'B', 'name' => 'GAMMA', 'lat' => 3.02, 'lon' => 101.05]);
+        Segment::create(['line_id' => 'A', 'direction_id' => 0, 'headsign' => 'To A4', 'from_station_id' => 'A3', 'to_station_id' => 'A4', 'seconds' => 120]);
+        Segment::create(['line_id' => 'B', 'direction_id' => 0, 'headsign' => 'To B4', 'from_station_id' => 'B3', 'to_station_id' => 'B4', 'seconds' => 120]);
+
+        $options = app(RouteFinderService::class)->options('ALPHA', 'GAMMA', Carbon::parse('2026-12-07 08:00', 'Asia/Kuala_Lumpur'));
+
+        $this->assertSame([['ride']], array_map(fn ($journey) => array_column($journey['legs'], 'type'), $options));
+    }
+
     public function test_routes_can_be_sorted_by_fewest_transfers(): void
     {
         // OMEGA also gets an A line platform: a slower ride with no change
