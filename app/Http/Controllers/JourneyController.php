@@ -59,7 +59,8 @@ class JourneyController extends Controller
             // So each field can show the line icons of the station picked in it
             'stationLines' => $stationsByName->map(fn ($stations) => $stations->pluck('line_id')->unique()->values()),
             'lines' => $finder->lines()->sortBy([['category', 'asc'], ['name', 'asc']])->values(),
-            'leaveTimes' => $leaveTimes->mapWithKeys(fn ($time) => [$time => ($leaveAt($time)->isSameDay($now) ? __('Today') : __('Tomorrow')) . ' · ' . $leaveAt($time)->format('g:i A')]),
+            // In time order: tonight's times before tomorrow morning's
+            'leaveTimes' => $leaveTimes->sortBy(fn ($time) => $leaveAt($time)->timestamp)->mapWithKeys(fn ($time) => [$time => ($leaveAt($time)->isSameDay($now) ? __('Today') : __('Tomorrow')) . ' · ' . $leaveAt($time)->format('g:i A')]),
             'now' => $now,
             'journeys' => $journeys,
             'searched' => isset($validated['from'], $validated['to']),

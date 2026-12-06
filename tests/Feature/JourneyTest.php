@@ -152,7 +152,7 @@ class JourneyTest extends TestCase
 
         // Sunday night, leaving 08:00 is Monday morning
         $this->get('/?from=ALPHA&to=OMEGA&at=08:00')->assertOk()->assertSee('Leaving Mon 8:00 AM')
-            ->assertSee('Tomorrow · 8:00 AM')->assertSee('Today · 9:30 PM');
+            ->assertSeeInOrder(['Today · 9:30 PM', 'Today · 11:30 PM', 'Tomorrow · 5:00 AM', 'Tomorrow · 8:00 AM']);
     }
 
     public function test_form_errors_keep_the_picked_stations_and_explain_themselves(): void
