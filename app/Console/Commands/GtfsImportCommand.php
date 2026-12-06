@@ -38,6 +38,20 @@ class GtfsImportCommand extends Command
     public const PRASARANA_URL = 'https://api.data.gov.my/gtfs-static/prasarana?category=rapid-rail-kl';
     public const KTMB_URL = 'https://api.data.gov.my/gtfs-static/ktmb';
 
+    // Line colours as Moovit shows them (sampled from its KL line badges), by line code; the feeds' own differ, e.g. Shah Alam is magenta there.
+    // Sunway BRT isn't listed: Moovit shows a plain bus badge for it, so it keeps the feed's colour
+    public const LINE_COLORS = [
+        'AGL' => 'EB7203',
+        'SPL' => '7A212E',
+        'KJL' => 'E30046',
+        'SAL' => '00AAE4',
+        'MRL' => '80BD01',
+        'KGL' => '008000',
+        'PYL' => 'FFCC00',
+        'SRL' => '3C5A9F',
+        'PKL' => 'DC2420',
+    ];
+
     // Klang Valley Komuter only; the feed also has ETS, Intercity and the northern and southern shuttles
     public const KTM_LINES = [
         'KC05_KB18' => 'SRL',
@@ -66,6 +80,10 @@ class GtfsImportCommand extends Command
 
             // No feed has the ERL, so put the hand-entered lines back after replacing the network
             (new ErlSeeder())->run();
+
+            foreach (static::LINE_COLORS as $code => $color) {
+                Line::query()->where('code', $code)->update(['color' => $color, 'text_color' => 'FFFFFF']);
+            }
         });
 
         $this->components->info(sprintf(

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Console\Commands\GtfsImportCommand;
 use App\Models\Headway;
+use App\Models\Line;
 use App\Models\Segment;
 use App\Models\Station;
 use App\Services\RouteFinderService;
@@ -49,6 +50,8 @@ class GtfsImportTest extends TestCase
         $this->artisan('gtfs:import')->assertSuccessful();
 
         $this->assertCount(Station::count(), Cache::get(RouteFinderService::CACHE_KEY)['stations']);
+        // The feed says e57200; the line takes Moovit's colour
+        $this->assertSame('EB7203', Line::find('AG')->color);
 
         $this->assertSame('Mid Valley', Station::find('19200-SRL')->name);
         $this->assertNull(Station::find('19100-ETS'), 'Only Klang Valley Komuter lines are imported');

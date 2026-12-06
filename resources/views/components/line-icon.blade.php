@@ -3,12 +3,9 @@
 
 @php
     $fill = '#' . $line->color;
-    // White text unless the colour is too light to read it on (contrast under 3:1), e.g. Putrajaya yellow and Monorail lime
-    [$r, $g, $b] = array_map(fn ($hex) => (($c = hexdec($hex) / 255) <= 0.03928 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4), str_split($line->color, 2));
-    $ink = (0.2126 * $r + 0.7152 * $g + 0.0722 * $b) > 0.3 ? '#0F172A' : '#' . $line->text_color;
 @endphp
 
-<span {{ $attributes->class(['line-icon', 'line-icon-sm' => $size === 'sm']) }} style="background: {{ $fill }}; color: {{ $ink }}" role="img" aria-label="{{ $line->category }} {{ $line->name }}">
+<span {{ $attributes->class(['line-icon', 'line-icon-sm' => $size === 'sm']) }} style="background: {{ $fill }}; color: #{{ $line->text_color }}" role="img" aria-label="{{ $line->category }} {{ $line->name }}">
     @if ($line->category === 'BRT')
         <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="5" y="2" width="14" height="15" rx="2.5" fill="currentColor" />

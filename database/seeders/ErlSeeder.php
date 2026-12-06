@@ -16,8 +16,8 @@ use Illuminate\Database\Seeder;
 class ErlSeeder extends Seeder
 {
     public const LINES = [
-        'KE' => ['code' => 'KE', 'name' => 'KLIA Ekspres', 'color' => '6B2C91'],
-        'KT' => ['code' => 'KT', 'name' => 'KLIA Transit', 'color' => '00A19A'],
+        'KE' => ['code' => 'KE', 'name' => 'KLIA Ekspres', 'color' => '87319A'],
+        'KT' => ['code' => 'KT', 'name' => 'KLIA Transit', 'color' => '00A19C'],
     ];
 
     // Coordinates are approximate; they only decide which platforms count as an interchange
