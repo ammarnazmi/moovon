@@ -16,7 +16,8 @@
     x-init="const classes = [...$el.classList]; $($el).select2({ theme: 'bootstrap4', matcher: select2WordMatcher, templateSelection: (data) => data.element?.dataset.selection || data.text, placeholder: @js($placeholder), allowClear: @js($clearable), dropdownAutoWidth: true }); $el.nextElementSibling.classList.add(...classes)"
 >
     @if ($placeholder)
-        <option value=""></option>
+        {{-- Shown only until select2 loads; select2 leaves the placeholder option out of its list --}}
+        <option value="">{{ $placeholder }}</option>
     @endif
     @foreach ($options as $value => $label)
         <option value="{{ $value }}" @if (isset($keywords[$value])) data-keywords="{{ $keywords[$value] }}" @endif @if (isset($selectionLabels[$value])) data-selection="{{ $selectionLabels[$value] }}" @endif @selected((string) $selected === (string) $value)>{{ $label }}</option>

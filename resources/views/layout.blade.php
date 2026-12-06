@@ -41,8 +41,12 @@
                 line-height: 20px;
             }
 
-            .site-header {
+            /* The header and the search band share one dark background */
+            .site-top {
                 background: #0B1220;
+            }
+
+            .site-header {
                 color: #FFFFFF;
             }
 
@@ -83,6 +87,7 @@
                 color: #CBD5E1;
                 font-size: 14px;
                 font-weight: 500;
+                transition: background-color 0.15s ease-out;
             }
 
             .site-nav a:hover,
@@ -94,6 +99,16 @@
             .site-nav a[aria-current] {
                 background: rgba(255, 255, 255, 0.1);
                 font-weight: 600;
+            }
+
+            /* Lighter on hover, so the link shows it can be clicked even as the current page */
+            .site-nav a:hover {
+                background: rgba(255, 255, 255, 0.2);
+            }
+
+            .site-nav a:focus-visible {
+                outline: 3px solid #FFFFFF;
+                outline-offset: 2px;
             }
 
             .site-footer {
@@ -112,11 +127,6 @@
                 padding: 20px 32px;
             }
 
-            .site-footer a {
-                font-size: 13px;
-                font-weight: 600;
-            }
-
             @media (max-width: 991.98px) {
                 .site-header-inner {
                     padding: 16px 16px 0;
@@ -132,7 +142,7 @@
                     height: 24px;
                 }
 
-                /* Phones get just "Lines", like the mobile mockup */
+                /* Phones hide the current-page link; the logo already goes home */
                 .site-nav a[aria-current] {
                     display: none;
                 }
@@ -151,6 +161,8 @@
         @stack('css')
     </head>
     <body>
+        {{-- The header and the page's top band (the search) share one photo background --}}
+        <div class="site-top">
         <header class="site-header">
             <div class="site-header-inner">
                 <a class="site-brand num" href="{{ route('journey.index') }}">
@@ -159,17 +171,18 @@
                 </a>
                 <nav class="site-nav" aria-label="{{ __('Main') }}">
                     <a href="{{ route('journey.index') }}" aria-current="page">{{ __('Plan a journey') }}</a>
-                    <a href="{{ route('journey.index') }}#lines">{{ __('Lines') }}</a>
                 </nav>
             </div>
         </header>
+
+        @yield('top')
+        </div>
 
         @yield('content')
 
         <footer class="site-footer">
             <div class="site-footer-inner">
                 <p class="sub">{{ __('Data: Prasarana and KTMB GTFS via data.gov.my; ERL from kliaekspres.com. Times are estimates from published schedules.') }}</p>
-                <a href="{{ route('journey.index') }}#lines">{{ __('Line codes') }}</a>
             </div>
         </footer>
 

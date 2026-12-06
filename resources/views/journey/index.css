@@ -5,7 +5,6 @@
 /* Search band: one white card on the dark band */
 .search-band {
     padding: 8px 32px 40px;
-    background: #0B1220;
 }
 
 .search-card {
@@ -131,6 +130,31 @@
 
 .search-field .select2-container--bootstrap4 .select2-selection__arrow {
     display: none;
+}
+
+/* Until the scripts load and select2 replaces it, the plain select looks like the select2 text, so the swap doesn't flash */
+.search-field select:not(.select2-hidden-accessible) {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 50px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    appearance: none;
+}
+
+.search-field select[required]:not(.select2-hidden-accessible):has(option[value=""]:checked) {
+    color: #6B7280;
+    font-weight: 500;
+}
+
+/* The plain select stretches more than select2 does, so keep the icons beside it at full size */
+.search-field > svg {
+    flex-shrink: 0;
 }
 
 /* The list sizes to its station names (dropdownAutoWidth), so line icons squeezing the box don't wrap them */
@@ -715,7 +739,7 @@
     padding-top: 0;
 }
 
-.search-band + .lines {
+.site-top + .lines {
     padding-top: 32px;
 }
 
@@ -837,8 +861,13 @@
         color: #FFFFFF;
     }
 
-    .search-leave .search-field .select2-container--bootstrap4 .select2-selection {
+    .search-leave .search-field .select2-container--bootstrap4 .select2-selection,
+    .search-leave .search-field select:not(.select2-hidden-accessible) {
         height: 44px;
+    }
+
+    .search-leave .search-field select:not(.select2-hidden-accessible) {
+        font-size: 13px;
     }
 
     .search-leave .search-field .select2-container--bootstrap4 .select2-selection--single .select2-selection__rendered {
@@ -1046,7 +1075,7 @@
         padding: 0 16px 32px;
     }
 
-    .search-band + .lines {
+    .site-top + .lines {
         padding-top: 20px;
     }
 }

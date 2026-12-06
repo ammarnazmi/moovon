@@ -19,7 +19,7 @@
     $clock = fn ($time) => $time->format('g:i') . '<span class="tm-ampm"> ' . $time->format('A') . '</span>';
 @endphp
 
-@section('content')
+@section('top')
     <section class="search-band">
         <form class="search-card" method="GET" action="{{ route('journey.index') }}" x-data="JourneyForm" x-on:submit="search()" novalidate>
             <div class="search-stations">
@@ -86,6 +86,9 @@
             </button>
         </form>
     </section>
+@endsection
+
+@section('content')
 
     @if ($journeys)
         <main class="journey-main" x-data="JourneyResults">
