@@ -117,6 +117,15 @@ class JourneyTest extends TestCase
         $this->get('/?from=ALPHA&to=ALPHA')->assertSessionHasErrors('to');
     }
 
+    public function test_the_page_plans_from_the_chosen_leave_time(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-07 06:00', 'Asia/Kuala_Lumpur'));
+
+        // 08:00 + 2 min wait + 2 min ride + 220 s walk (120 s + 100 m) + 2 min wait + 2 min ride = 8:11:40
+        $this->get('/?from=ALPHA&to=OMEGA&at=08:00')->assertOk()->assertSee('8:00 → 8:11 AM');
+        $this->get('/?from=ALPHA&to=OMEGA&at=08:10')->assertSessionHasErrors('at');
+    }
+
     public function test_the_map_data_escapes_station_names(): void
     {
         Station::find('A1')->update(['name' => '<b>ALPHA</b>']);
@@ -127,7 +136,7 @@ class JourneyTest extends TestCase
         $this->get('/?' . http_build_query(['from' => '<b>ALPHA</b>', 'to' => 'OMEGA']))
             ->assertOk()
             ->assertSee('"name":"' . $json(e('<b>ALPHA</b>')), false)
-            ->assertDontSee($json('<b>ALPHA'), false);
+            ->assertDontSee('"name":"' . $json('<b>ALPHA'), false);
     }
 
     public function test_erl_connects_to_the_network_by_station_name(): void

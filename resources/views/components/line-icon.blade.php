@@ -1,11 +1,11 @@
-{{-- A line's colour square with a train (or bus for BRT) and its type underneath --}}
-@props(['line'])
+{{-- A line's colour square with a train (or bus for BRT) and its type underneath; size "sm" for fields and route cards --}}
+@props(['line', 'size' => null])
 
 @php
     $fill = '#' . $line->color;
 @endphp
 
-<span {{ $attributes->class('line-icon') }} style="background: {{ $fill }}; color: #{{ $line->text_color }}" role="img" aria-label="{{ $line->category }} {{ $line->name }}">
+<span {{ $attributes->class(['line-icon', 'line-icon-sm' => $size === 'sm']) }} style="background: {{ $fill }}; color: #{{ $line->text_color }}" role="img" aria-label="{{ $line->category }} {{ $line->name }}">
     @if ($line->category === 'BRT')
         <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="5" y="2" width="14" height="15" rx="2.5" fill="currentColor" />
@@ -35,22 +35,59 @@
                 flex-direction: column;
                 align-items: center;
                 justify-content: center;
+                gap: 1px;
                 flex-shrink: 0;
-                width: 2.25rem;
-                height: 2.25rem;
-                border-radius: 0.4rem;
+                width: 40px;
+                height: 40px;
+                border-radius: 8px;
                 vertical-align: middle;
             }
 
             .line-icon svg {
-                width: 1.3rem;
-                height: 1.3rem;
+                width: 22px;
+                height: 22px;
             }
 
             .line-icon-mode {
-                font-size: 0.5rem;
-                font-weight: 700;
-                line-height: 1;
+                font: 800 8px/1 Inter, sans-serif;
+                letter-spacing: 0.04em;
+            }
+
+            .line-icon-sm {
+                width: 32px;
+                height: 32px;
+                border-radius: 6px;
+            }
+
+            .line-icon-sm svg {
+                width: 18px;
+                height: 18px;
+            }
+
+            .line-icon-sm .line-icon-mode {
+                font-size: 7px;
+            }
+
+            @media (max-width: 991.98px) {
+                .line-icon {
+                    width: 36px;
+                    height: 36px;
+                }
+
+                .line-icon svg {
+                    width: 20px;
+                    height: 20px;
+                }
+
+                .line-icon-sm {
+                    width: 28px;
+                    height: 28px;
+                }
+
+                .line-icon-sm svg {
+                    width: 16px;
+                    height: 16px;
+                }
             }
         </style>
     @endpush

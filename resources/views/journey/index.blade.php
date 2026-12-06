@@ -8,171 +8,268 @@
 @endpush
 
 @php
-    $minutes = fn (int $seconds) => trans_choice(':count min|:count mins', (int) ceil($seconds / 60));
+    $minutes = fn (int $seconds) => __(':count min', ['count' => (int) ceil($seconds / 60)]);
+    // "From KL Sentral to KLIA T2" and "To Tanjong Malim" both become the station the train heads to
+    $towards = fn (string $headsign) => preg_replace('/^(?:from .+ )?to /i', '', $headsign);
+    // The hour and its AM/PM apart, so phones can drop the AM/PM like the mobile mockup
+    $clock = fn ($time) => $time->format('g:i') . '<span class="tm-ampm"> ' . $time->format('A') . '</span>';
 @endphp
 
 @section('content')
-    <aside class="col-lg-4 order-2 order-lg-1">
-        <div class="card shadow-sm mb-4 journey-legend">
-            <div class="card-body">
-                <h2 class="h6 font-weight-bold mb-3">{{ __('Line codes') }}</h2>
-                <table class="table table-sm mb-0">
-                    <thead class="sr-only">
-                        <tr>
-                            <th scope="col">{{ __('Code') }}</th>
-                            <th scope="col">{{ __('Line') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($lines as $line)
-                            <tr>
-                                <td class="align-middle">
-                                    <x-line-icon :line="$line" />
-                                </td>
-                                <td class="align-middle small">
-                                    <div class="font-weight-bold">{{ $line->code }}</div>
-                                    {{ $line->name }}
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </aside>
-
-    <div class="col-lg-8 order-1 order-lg-2">
-        <div class="card shadow-sm mb-4">
-            <div class="card-body">
-                <h1 class="h4 mb-3">{{ __('Plan your MRT, LRT, KTM and ERL journey') }}</h1>
-
-                <form method="GET" action="{{ route('journey.index') }}" x-data="JourneyForm">
-                    <div class="form-group">
-                        <label for="from" class="font-weight-bold">{{ __('From') }}</label>
-                        <x-select2 name="from" :options="$places" :keywords="$keywords" :placeholder="__('Choose a station')" :selected="request('from')" @class(['is-invalid' => $errors->has('from')]) required />
-                        @error('from')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    <div class="text-center mb-2">
-                        <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="swap()">⇅ {{ __('Swap') }}</button>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="to" class="font-weight-bold">{{ __('To') }}</label>
-                        <x-select2 name="to" :options="$places" :keywords="$keywords" :placeholder="__('Choose a station')" :selected="request('to')" @class(['is-invalid' => $errors->has('to')]) required />
-                        @error('to')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    <button type="submit" class="btn btn-primary btn-block">{{ __('Find route') }}</button>
-                </form>
-            </div>
-        </div>
-
-        <div x-data="JourneyResults">
-        @if ($journeys)
-            <h2 class="h6 text-muted mb-3">{{ trans_choice(':count route option|:count route options', count($journeys)) }}</h2>
-        @endif
-
-        @foreach ($journeys as $journey)
-            @php
-                $arrivalLine = end($journey['legs'])['line'];
-            @endphp
-
-            <div class="card shadow-sm mb-3">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-baseline">
-                        <h3 class="h5 mb-0">
-                            {{ $minutes($journey['total_seconds']) }}
-                            @if ($loop->first && count($journeys) > 1)
-                                <span class="badge badge-success align-middle">{{ __('Fastest') }}</span>
-                            @endif
-                            @if ($journey['fewest_transfers'] && count($journeys) > 1)
-                                <span class="badge badge-info align-middle">{{ __('Fewest transfers') }}</span>
-                            @endif
-                        </h3>
-                        <span class="text-muted">
-                            {{ __('Arrive around :time', ['time' => $journey['arrive_at']->format('g:i A')]) }}
-                            <button type="button" class="btn btn-sm btn-outline-primary ml-2" x-on:click="show({{ $loop->index }}, @js(__('Route option :number · :time', ['number' => $loop->iteration, 'time' => $minutes($journey['total_seconds'])])))">{{ __('Map') }}</button>
+    <section class="search-band">
+        <form class="search-card" method="GET" action="{{ route('journey.index') }}" x-data="JourneyForm">
+            <div class="search-stations">
+                <div class="search-group">
+                    <label for="from" class="search-label">{{ __('From') }}</label>
+                    <div @class(['search-field', 'is-invalid' => $errors->has('from')])>
+                        <span class="search-origin" aria-hidden="true"></span>
+                        <x-select2 name="from" :options="$places" :keywords="$keywords" :selection-labels="$places->keys()->combine($places->keys())" :placeholder="__('Choose a station')" :selected="request('from')" required />
+                        <span class="search-lines">
+                            @foreach ($lines as $line)
+                                <x-line-icon :line="$line" size="sm" x-show="lines.from.includes({{ Js::from($line->id) }})" x-cloak />
+                            @endforeach
                         </span>
                     </div>
-                    <div class="small text-muted mb-3">
-                        {{ $journey['transfers'] ? trans_choice(':count transfer|:count transfers', $journey['transfers']) : __('No transfers') }} ·
-                        {{ __('Arrive by :category :line', ['category' => $arrivalLine->category, 'line' => $arrivalLine->name]) }}
-                    </div>
+                    @error('from')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                    @enderror
+                </div>
 
-                    <ol class="journey-legs list-unstyled mb-0">
-                        @foreach ($journey['legs'] as $leg)
-                            @if ($leg['type'] === 'ride')
-                                <li class="journey-leg" style="--line-color: #{{ $leg['line']->color }}">
-                                    <div class="d-flex align-items-center">
-                                        <x-line-icon :line="$leg['line']" class="mr-2" />
-                                        <div>
-                                            <div class="small text-muted">{{ $leg['line']->category }} {{ $leg['line']->name }} ({{ $leg['line']->code }})</div>
-                                            <div class="font-weight-bold">{{ $leg['from']->name }} → {{ $leg['to']->name }}</div>
+                <button type="button" class="search-swap" aria-label="{{ __('Swap from and to') }}" x-on:click="swap()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M21 16l-4 4-4-4" /></svg>
+                </button>
+
+                <div class="search-group">
+                    <label for="to" class="search-label">{{ __('To') }}</label>
+                    <div @class(['search-field', 'is-invalid' => $errors->has('to')])>
+                        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z" fill="currentColor" /></svg>
+                        <x-select2 name="to" :options="$places" :keywords="$keywords" :selection-labels="$places->keys()->combine($places->keys())" :placeholder="__('Choose a station')" :selected="request('to')" required />
+                        <span class="search-lines">
+                            @foreach ($lines as $line)
+                                <x-line-icon :line="$line" size="sm" x-show="lines.to.includes({{ Js::from($line->id) }})" x-cloak />
+                            @endforeach
+                        </span>
+                    </div>
+                    @error('to')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                    @enderror
+                </div>
+            </div>
+
+            <div class="search-group search-leave">
+                <label for="at" class="search-label">{{ __('Leave') }}</label>
+                <select name="at" id="at" @class(['search-select', 'is-invalid' => $errors->has('at')])>
+                    <option value="">{{ __('Now · :time', ['time' => $now->format('D g:i A')]) }}</option>
+                    @foreach ($leaveTimes as $value => $label)
+                        <option value="{{ $value }}" @selected(request('at') === $value)>{{ __('Today · :time', ['time' => $label]) }}</option>
+                    @endforeach
+                </select>
+                @error('at')
+                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                @enderror
+            </div>
+
+            <button type="submit" class="search-submit">{{ __('Find route') }}</button>
+        </form>
+    </section>
+
+    @if ($journeys)
+        <main class="journey-main" x-data="JourneyResults">
+            <section class="journey-results" aria-label="{{ __('Route options') }}">
+                <div class="results-head">
+                    <h1>{{ trans_choice(':count route|:count routes', count($journeys)) }}</h1>
+                    <span class="sub">{{ __('Estimates from published schedules') }}</span>
+                </div>
+
+                {{-- Phones: the options as tabs-like buttons above one timeline --}}
+                <div class="route-tabs" role="group" aria-label="{{ __('Route options') }}">
+                    @foreach ($journeys as $journey)
+                        <button type="button" @class(['route-tab', 'is-selected' => $loop->first]) x-bind:class="{ 'is-selected': selected === {{ $loop->index }} }" x-bind:aria-pressed="selected === {{ $loop->index }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}" x-on:click="select({{ $loop->index }})">
+                            <span class="route-tab-top">
+                                <span class="num route-tab-time">{{ (int) ceil($journey['total_seconds'] / 60) }}<small>{{ __('min') }}</small></span>
+                                @if ($loop->first && count($journeys) > 1)
+                                    <span class="pill pill-fastest">{{ __('Fastest') }}</span>
+                                @endif
+                            </span>
+                            <span class="route-icons">
+                                @foreach (collect($journey['legs'])->where('type', 'ride')->pluck('line')->unique('id') as $line)
+                                    <x-line-icon :line="$line" size="sm" />
+                                @endforeach
+                            </span>
+                            <span class="sub d-block">{{ __('Arrive :time', ['time' => $journey['arrive_at']->format('g:i A')]) }}</span>
+                        </button>
+                    @endforeach
+                </div>
+
+                @foreach ($journeys as $journey)
+                    @php
+                        $index = $loop->index;
+                        $rides = collect($journey['legs'])->where('type', 'ride')->values();
+                        $lastLine = $rides->last()['line'];
+                        $start = $journey['arrive_at']->copy()->subSeconds($journey['total_seconds']);
+                        $startFormat = $start->format('A') === $journey['arrive_at']->format('A') ? 'g:i' : 'g:i A';
+                        $summary = $journey['transfers']
+                            ? trans_choice(':count transfer|:count transfers', $journey['transfers']) . ' · ' . __('via :station', ['station' => $rides[1]['from']->name])
+                            : __('No transfers');
+                        $time = $start->copy();
+                        $previousColor = null;
+                    @endphp
+
+                    <article @class(['route-card', 'is-selected' => $loop->first]) x-bind:class="{ 'is-selected': selected === {{ $index }} }">
+                        <div class="route-summary">
+                            <div>
+                                <div class="route-pills">
+                                    <span class="num route-time">{{ (int) ceil($journey['total_seconds'] / 60) }}<small>{{ __('min') }}</small></span>
+                                    @if ($loop->first && count($journeys) > 1)
+                                        <span class="pill pill-fastest">{{ __('Fastest') }}</span>
+                                    @endif
+                                    @if ($journey['fewest_transfers'] && count($journeys) > 1)
+                                        <span class="pill pill-transfers">{{ __('Fewest transfers') }}</span>
+                                    @endif
+                                </div>
+                                <p class="sub route-via">{{ $summary }}</p>
+                            </div>
+                            <div class="route-when">
+                                <div class="num route-clock">{{ $start->format($startFormat) }} → {{ $journey['arrive_at']->format('g:i A') }}</div>
+                                <p class="sub" x-show="selected === {{ $index }}" @if (!$loop->first) x-cloak @endif>{{ __('Arrive by :category :line', ['category' => $lastLine->category, 'line' => $lastLine->name]) }}</p>
+                                <div class="route-icons" x-show="selected !== {{ $index }}" @if ($loop->first) x-cloak @endif>
+                                    @foreach ($rides->pluck('line')->unique('id') as $line)
+                                        <x-line-icon :line="$line" size="sm" />
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Phones: one compact heading above the timeline --}}
+                        <div class="route-summary-mobile">
+                            <h2>{{ $summary }}</h2>
+                            <span class="num">{{ $start->format('g:i') }} → {{ $journey['arrive_at']->format('g:i') }}</span>
+                        </div>
+
+                        <div class="time-bar" aria-hidden="true">
+                            @foreach ($journey['legs'] as $leg)
+                                @if ($leg['type'] === 'ride')
+                                    @if ($leg['wait_seconds'])
+                                        <span class="time-bar-wait" style="flex: {{ $leg['wait_seconds'] }}"></span>
+                                    @endif
+                                    <span style="flex: {{ $leg['seconds'] }}; background: #{{ $leg['line']->color }}"></span>
+                                @else
+                                    <span class="time-bar-walk" style="flex: {{ $leg['seconds'] }}"></span>
+                                @endif
+                            @endforeach
+                        </div>
+
+                        <ol class="timeline" x-show="selected === {{ $index }}" @if (!$loop->first) x-cloak @endif>
+                            @foreach ($journey['legs'] as $leg)
+                                @if ($leg['type'] === 'ride')
+                                    @php
+                                        $time->addSeconds($leg['wait_seconds']);
+                                        $previousColor = $leg['line']->color;
+                                    @endphp
+                                    <li class="tl" style="--line-color: #{{ $leg['line']->color }}">
+                                        <span class="tm">{!! $clock($time) !!}</span>
+                                        <span class="tl-node" aria-hidden="true"><span class="tl-dot"></span><span class="tl-rail"></span></span>
+                                        <div class="tl-body">
+                                            <div class="tl-station">{{ $leg['from']->name }}</div>
+                                            <div class="tl-line">
+                                                <x-line-icon :line="$leg['line']" />
+                                                <span class="tl-line-name">{{ $leg['line']->name }} <span class="tl-code">{{ $leg['line']->code }}</span></span>
+                                                <span class="sub">{{ __('towards :station', ['station' => $towards($leg['headsign'])]) }}</span>
+                                            </div>
+                                            <p class="sub tl-meta">
+                                                @if ($leg['headway_seconds'])
+                                                    {{ __('Every :interval · wait about :wait', ['interval' => $minutes($leg['headway_seconds']), 'wait' => $minutes($leg['wait_seconds'])]) }} ·
+                                                @else
+                                                    <span class="text-danger">{{ __('No scheduled service at this time') }}</span> ·
+                                                @endif
+                                                {{ trans_choice(':count stop|:count stops', $leg['stops']) }}, {{ $minutes($leg['seconds']) }}
+                                            </p>
+
+                                            @if (count($leg['stations']) > 2)
+                                                <div x-data="{ open: false }">
+                                                    <button type="button" class="link-button" x-on:click="open = !open" x-bind:aria-expanded="open" aria-expanded="false">
+                                                        <span x-text="open ? @js(__('Hide :count stops ▴', ['count' => $leg['stops']])) : @js(__('Show :count stops ▾', ['count' => $leg['stops']]))">{{ __('Show :count stops ▾', ['count' => $leg['stops']]) }}</span>
+                                                    </button>
+                                                    <ol class="tl-stops" x-show="open" x-cloak>
+                                                        @foreach ($leg['stations'] as $station)
+                                                            <li @class(['is-end' => $loop->first || $loop->last])>{{ $station->name }}</li>
+                                                        @endforeach
+                                                    </ol>
+                                                </div>
+                                            @endif
                                         </div>
-                                    </div>
-                                    <div class="small text-muted" x-data="{ open: false }">
-                                        {{ $leg['headsign'] }} ·
-                                        <button type="button" class="btn btn-link btn-sm p-0 align-baseline" x-on:click="open = !open" x-bind:aria-expanded="open">
-                                            {{ trans_choice(':count stop|:count stops', $leg['stops']) }}
-                                            <span x-text="open ? '▴' : '▾'">▾</span>
-                                        </button>
-                                        · {{ $minutes($leg['seconds']) }}
+                                    </li>
+                                @else
+                                    <li class="tl tl-walk" style="--line-color: #{{ $previousColor ?? '9CA3AF' }}">
+                                        <span class="tm">{!! $clock($time) !!}</span>
+                                        <span class="tl-node" aria-hidden="true"><span class="tl-dot"></span><span class="tl-rail"></span></span>
+                                        <div class="tl-body">
+                                            <div class="tl-station">{{ $leg['from']->name }}</div>
+                                            <div class="tl-walk-box">
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="4" r="2" /><path d="M9 21l2-6 3 3v3M11 15l1-5 4 3 3 1M12 10L8 12l-1 4" /></svg>
+                                                <span>{!! __('Walk :time to :station', ['time' => e($minutes($leg['seconds'])), 'station' => '<b>' . e($leg['to']->name) . '</b>']) !!} ({{ $leg['to']->line->code }})</span>
+                                            </div>
+                                        </div>
+                                    </li>
+                                @endif
+                                @php
+                                    $time->addSeconds($leg['seconds']);
+                                @endphp
+                            @endforeach
+                            <li class="tl tl-arrive" style="--line-color: #{{ $lastLine->color }}">
+                                <span class="tm">{!! $clock($time) !!}</span>
+                                <span class="tl-node" aria-hidden="true"><span class="tl-dot"></span></span>
+                                <div class="tl-body">
+                                    <div class="tl-station">{{ end($journey['legs'])['to']->name }}</div>
+                                    <p class="sub">{{ __('Arrive') }}</p>
+                                </div>
+                            </li>
+                        </ol>
 
-                                        <ol class="journey-stops list-unstyled my-2" x-show="open" x-cloak>
-                                            @foreach ($leg['stations'] as $station)
-                                                <li @class(['font-weight-bold text-body' => $loop->first || $loop->last])>{{ $station->name }}</li>
-                                            @endforeach
-                                        </ol>
-                                    </div>
-                                    <div class="small text-muted">
-                                        @if ($leg['headway_seconds'])
-                                            {{ __('Train every :interval, wait about :wait', ['interval' => $minutes($leg['headway_seconds']), 'wait' => $minutes($leg['wait_seconds'])]) }}
-                                        @else
-                                            <span class="text-danger">{{ __('No scheduled service at this time') }}</span>
-                                        @endif
-                                    </div>
-                                </li>
-                            @else
-                                <li class="journey-leg journey-leg-walk">
-                                    <div>🚶 {{ __('Walk to :station (:line)', ['station' => $leg['to']->name, 'line' => $leg['to']->line->code]) }}</div>
-                                    <div class="small text-muted">{{ __('About :time', ['time' => $minutes($leg['seconds'])]) }}</div>
-                                </li>
-                            @endif
-                        @endforeach
-                    </ol>
+                        <button type="button" class="link-button stretched-link" x-show="selected !== {{ $index }}" @if ($loop->first) x-cloak @endif x-on:click="select({{ $index }})">{{ __('See steps') }}</button>
+                    </article>
+                @endforeach
+
+                <p class="sub results-note">{{ __('Times are estimates from published schedules.') }}</p>
+            </section>
+
+            {{-- Beside the results on desktop; on phones (and with "Expand map") a full-screen dialog --}}
+            <aside class="map-panel" x-bind:class="{ 'is-open': open }" aria-label="{{ __('Route map') }}" x-bind:role="open ? 'dialog' : null" x-bind:aria-modal="open ? 'true' : null" x-on:keydown.escape.window="close()" x-trap="open">
+                <div class="map-panel-head" x-show="open" x-cloak>
+                    <h2 id="journey-map-title">{{ __('Route map') }}</h2>
+                    <button type="button" class="map-close" aria-label="{{ __('Close map') }}" x-on:click="close()">&times;</button>
                 </div>
-            </div>
-        @endforeach
+                <button type="button" class="map-expand" x-show="!open" x-on:click="openMap()">{{ __('Expand map') }}</button>
+                <div class="journey-map" x-ref="map"></div>
+            </aside>
 
-        @if ($journeys)
-            <div class="modal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="journey-map-title" x-bind:class="{ 'd-block': open }" x-on:click.self="close()" x-on:keydown.escape.window="close()" x-trap="open">
-                <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <h5 class="modal-title" id="journey-map-title" x-text="title"></h5>
-                            <button type="button" class="close" aria-label="{{ __('Close') }}" x-on:click="close()">
-                                <span aria-hidden="true">&times;</span>
-                            </button>
-                        </div>
-                        <div class="modal-body p-0">
-                            <div class="journey-map" x-ref="map"></div>
-                        </div>
+            <button type="button" class="map-fab" x-show="!open" x-on:click="openMap()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" /></svg>
+                {{ __('Map') }}
+            </button>
+        </main>
+    @elseif ($searched)
+        <main class="journey-main">
+            <div class="journey-results">
+                <div class="alert alert-warning mb-0">{{ __('No route found between these stations.') }}</div>
+            </div>
+        </main>
+    @endif
+
+    <section id="lines" class="lines" aria-labelledby="lines-heading">
+        <h2 id="lines-heading">{{ __('Lines') }}</h2>
+        <ul class="lines-grid">
+            @foreach ($lines as $line)
+                <li>
+                    <x-line-icon :line="$line" />
+                    <div>
+                        <div class="lines-code">{{ $line->code }}</div>
+                        <div class="sub">{{ $line->name }}</div>
                     </div>
-                </div>
-            </div>
-            <div class="modal-backdrop show" x-show="open" x-cloak></div>
-        @endif
-        </div>
-
-        @if ($searched && !$journeys)
-            <div class="alert alert-warning">{{ __('No route found between these stations.') }}</div>
-        @endif
-    </div>
+                </li>
+            @endforeach
+        </ul>
+    </section>
 @endsection
 
 @push('js')
@@ -193,7 +290,7 @@
         ]));
     @endphp
     <script>
-        window.PageData = { journeys: @json($mapJourneys) };
+        window.PageData = { journeys: @json($mapJourneys), stationLines: @json($stationLines) };
     </script>
     <script src="{{ asset('views/journey/index.js') }}"></script>
 @endpush

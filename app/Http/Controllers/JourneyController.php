@@ -15,13 +15,20 @@ class JourneyController extends Controller
      */
     public function index(Request $request, RouteFinderService $finder)
     {
+        // Leave times today, every half hour from 5:00 AM to 11:30 PM
+        $leaveTimes = collect(range(10, 47))->map(fn ($half) => sprintf('%02d:%02d', intdiv($half, 2), $half % 2 * 30));
+
         $validated = $request->validate([
             'from' => ['nullable', 'string', Rule::exists('stations', 'name')],
             'to' => ['nullable', 'string', Rule::exists('stations', 'name'), 'different:from'],
+            'at' => ['nullable', Rule::in($leaveTimes)],
         ]);
 
+        $now = now('Asia/Kuala_Lumpur');
+        $at = isset($validated['at']) ? $now->copy()->setTimeFromTimeString($validated['at']) : $now;
+
         $journeys = isset($validated['from'], $validated['to'])
-            ? $finder->options($validated['from'], $validated['to'], now('Asia/Kuala_Lumpur'))
+            ? $finder->options($validated['from'], $validated['to'], $at)
             : [];
 
         if ($request->wantsJson()) {
@@ -40,7 +47,11 @@ class JourneyController extends Controller
         return view('journey.index', [
             'places' => $places,
             'keywords' => $keywords,
+            // So each field can show the line icons of the station picked in it
+            'stationLines' => $stationsByName->map(fn ($stations) => $stations->pluck('line_id')->unique()->values()),
             'lines' => Line::query()->orderBy('category')->orderBy('name')->get(),
+            'leaveTimes' => $leaveTimes->mapWithKeys(fn ($time) => [$time => $now->copy()->setTimeFromTimeString($time)->format('g:i A')]),
+            'now' => $now,
             'journeys' => $journeys,
             'searched' => isset($validated['from'], $validated['to']),
         ]);

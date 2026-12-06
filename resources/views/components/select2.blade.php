@@ -1,8 +1,9 @@
-{{-- Same API as onpay-next's <x-select2>: options are value => label; keywords are value => extra words to search by --}}
+{{-- Same API as onpay-next's <x-select2>: options are value => label; keywords are value => extra words to search by; selectionLabels are value => shorter text shown once picked --}}
 @props([
     'name' => null,
     'options' => [],
     'keywords' => [],
+    'selectionLabels' => [],
     'placeholder' => null,
     'selected' => null,
     'clearable' => false,
@@ -12,13 +13,13 @@
     name="{{ $name }}"
     {{ $attributes->merge(['id' => $name, 'style' => 'width: 100%']) }}
     x-data
-    x-init="const classes = [...$el.classList]; $($el).select2({ theme: 'bootstrap4', matcher: select2WordMatcher, placeholder: @js($placeholder), allowClear: @js($clearable) }); $el.nextElementSibling.classList.add(...classes)"
+    x-init="const classes = [...$el.classList]; $($el).select2({ theme: 'bootstrap4', matcher: select2WordMatcher, templateSelection: (data) => data.element?.dataset.selection || data.text, placeholder: @js($placeholder), allowClear: @js($clearable) }); $el.nextElementSibling.classList.add(...classes)"
 >
     @if ($placeholder)
         <option value=""></option>
     @endif
     @foreach ($options as $value => $label)
-        <option value="{{ $value }}" @if (isset($keywords[$value])) data-keywords="{{ $keywords[$value] }}" @endif @selected((string) $selected === (string) $value)>{{ $label }}</option>
+        <option value="{{ $value }}" @if (isset($keywords[$value])) data-keywords="{{ $keywords[$value] }}" @endif @if (isset($selectionLabels[$value])) data-selection="{{ $selectionLabels[$value] }}" @endif @selected((string) $selected === (string) $value)>{{ $label }}</option>
     @endforeach
     {{ $slot }}
 </select>
