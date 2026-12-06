@@ -13,7 +13,7 @@
     name="{{ $name }}"
     {{ $attributes->merge(['id' => $name, 'style' => 'width: 100%']) }}
     x-data
-    x-init="const classes = [...$el.classList]; $($el).select2({ theme: 'bootstrap4', matcher: select2WordMatcher, templateSelection: (data) => data.element?.dataset.selection || data.text, placeholder: @js($placeholder), allowClear: @js($clearable) }); $el.nextElementSibling.classList.add(...classes)"
+    x-init="const classes = [...$el.classList]; $($el).select2({ theme: 'bootstrap4', matcher: select2WordMatcher, templateSelection: (data) => data.element?.dataset.selection || data.text, placeholder: @js($placeholder), allowClear: @js($clearable), dropdownAutoWidth: true }); $el.nextElementSibling.classList.add(...classes)"
 >
     @if ($placeholder)
         <option value=""></option>

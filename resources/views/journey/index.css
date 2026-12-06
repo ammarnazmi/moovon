@@ -80,6 +80,19 @@
     gap: 4px;
 }
 
+.search-lines-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: #E5E7EB;
+    color: #374151;
+    font: 700 12px/1 Inter, sans-serif;
+}
+
 /* select2 fills the field, without its own border */
 .search-field .select2-container {
     flex: 1 1 auto;
@@ -109,6 +122,12 @@
 
 .search-field .select2-container--bootstrap4 .select2-selection__arrow {
     display: none;
+}
+
+/* The list sizes to its station names (dropdownAutoWidth), so line icons squeezing the box don't wrap them */
+
+.select2-results__option {
+    white-space: nowrap;
 }
 
 .search-swap {
@@ -762,6 +781,15 @@
 
     .search-lines {
         display: none;
+    }
+
+    /* No line icons here, so the box is already wide: the list matches it (its min-width) and wraps long names */
+    .select2-dropdown {
+        width: 0 !important;
+    }
+
+    .select2-results__option {
+        white-space: normal;
     }
 
     .search-swap {

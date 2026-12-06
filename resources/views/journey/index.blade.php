@@ -26,8 +26,10 @@
                         <x-select2 name="from" :options="$places" :keywords="$keywords" :selection-labels="$places->keys()->combine($places->keys())" :placeholder="__('Choose a station')" :selected="request('from')" required />
                         <span class="search-lines">
                             @foreach ($lines as $line)
-                                <x-line-icon :line="$line" size="sm" x-show="lines.from.includes({{ Js::from($line->id) }})" x-cloak />
+                                <x-line-icon :line="$line" size="sm" x-show="lines.from.slice(0, 2).includes({{ Js::from($line->id) }})" x-cloak />
                             @endforeach
+                            {{-- Two icons at most, so a big interchange (KL Sentral has 5 lines) leaves room for the name --}}
+                            <span class="search-lines-more" x-show="lines.from.length > 2" x-text="'+' + (lines.from.length - 2)" x-bind:title="lines.from.length - 2 + ' ' + @js(__('more lines'))" x-cloak></span>
                         </span>
                     </div>
                     @error('from')
@@ -46,8 +48,10 @@
                         <x-select2 name="to" :options="$places" :keywords="$keywords" :selection-labels="$places->keys()->combine($places->keys())" :placeholder="__('Choose a station')" :selected="request('to')" required />
                         <span class="search-lines">
                             @foreach ($lines as $line)
-                                <x-line-icon :line="$line" size="sm" x-show="lines.to.includes({{ Js::from($line->id) }})" x-cloak />
+                                <x-line-icon :line="$line" size="sm" x-show="lines.to.slice(0, 2).includes({{ Js::from($line->id) }})" x-cloak />
                             @endforeach
+                            {{-- Two icons at most, so a big interchange (KL Sentral has 5 lines) leaves room for the name --}}
+                            <span class="search-lines-more" x-show="lines.to.length > 2" x-text="'+' + (lines.to.length - 2)" x-bind:title="lines.to.length - 2 + ' ' + @js(__('more lines'))" x-cloak></span>
                         </span>
                     </div>
                     @error('to')
@@ -112,12 +116,13 @@
                     @php
                         $index = $loop->index;
                         $rides = collect($journey['legs'])->where('type', 'ride')->values();
-                        $lastLine = $rides->last()['line'];
+                        // None when the whole journey is a short walk to a station next door
+                        $lastLine = $rides->last()['line'] ?? null;
                         $start = $journey['arrive_at']->copy()->subSeconds($journey['total_seconds']);
                         $startFormat = $start->format('A') === $journey['arrive_at']->format('A') ? 'g:i' : 'g:i A';
                         $summary = $journey['transfers']
                             ? trans_choice(':count transfer|:count transfers', $journey['transfers']) . ' · ' . __('via :station', ['station' => $rides[1]['from']->name])
-                            : __('No transfers');
+                            : ($lastLine ? __('No transfers') : __('Walk only'));
                         $time = $start->copy();
                         $previousColor = null;
                     @endphp
@@ -138,7 +143,9 @@
                             </div>
                             <div class="route-when">
                                 <div class="num route-clock">{{ $start->format($startFormat) }} → {{ $journey['arrive_at']->format('g:i A') }}</div>
-                                <p class="sub" x-show="selected === {{ $index }}" @if (!$loop->first) x-cloak @endif>{{ __('Arrive by :category :line', ['category' => $lastLine->category, 'line' => $lastLine->name]) }}</p>
+                                @if ($lastLine)
+                                    <p class="sub" x-show="selected === {{ $index }}" @if (!$loop->first) x-cloak @endif>{{ __('Arrive by :category :line', ['category' => $lastLine->category, 'line' => $lastLine->name]) }}</p>
+                                @endif
                                 <div class="route-icons" x-show="selected !== {{ $index }}" @if ($loop->first) x-cloak @endif>
                                     @foreach ($rides->pluck('line')->unique('id') as $line)
                                         <x-line-icon :line="$line" size="sm" />
@@ -223,7 +230,7 @@
                                     $time->addSeconds($leg['seconds']);
                                 @endphp
                             @endforeach
-                            <li class="tl tl-arrive" style="--line-color: #{{ $lastLine->color }}">
+                            <li class="tl tl-arrive" style="--line-color: #{{ $lastLine?->color ?? '9CA3AF' }}">
                                 <span class="tm">{!! $clock($time) !!}</span>
                                 <span class="tl-node" aria-hidden="true"><span class="tl-dot"></span></span>
                                 <div class="tl-body">

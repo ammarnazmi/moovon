@@ -126,6 +126,34 @@ class JourneyTest extends TestCase
         $this->get('/?from=ALPHA&to=OMEGA&at=08:10')->assertSessionHasErrors('at');
     }
 
+    public function test_a_station_next_door_is_a_walk_not_a_train_ride(): void
+    {
+        // HUB EAST is 100 m from HUB, and no train arrives there
+        $options = app(RouteFinderService::class)->options('HUB', 'HUB EAST', Carbon::parse('2026-12-07 08:00', 'Asia/Kuala_Lumpur'));
+
+        $this->assertCount(1, $options);
+        $this->assertSame(['walk'], array_column($options[0]['legs'], 'type'));
+        $this->get('/?from=HUB&to=HUB+EAST')->assertOk()->assertSee('Walk only');
+    }
+
+    public function test_each_train_uses_the_headway_when_it_is_boarded(): void
+    {
+        // B Line stops at 23:00; leaving 22:59 we reach its platform at about 23:03
+        $journey = app(RouteFinderService::class)->find('ALPHA', 'OMEGA', Carbon::parse('2026-12-07 22:59', 'Asia/Kuala_Lumpur'));
+
+        $this->assertSame(240, $journey['legs'][0]['headway_seconds']);
+        $this->assertNull($journey['legs'][2]['headway_seconds']);
+        $this->assertSame(intdiv(RouteFinderService::UNKNOWN_HEADWAY_SECONDS, 2), $journey['legs'][2]['wait_seconds']);
+    }
+
+    public function test_a_leave_time_well_before_now_means_tomorrow(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-06 22:00', 'Asia/Kuala_Lumpur'));
+
+        // Sunday night, leaving 08:00 is Monday morning
+        $this->get('/?from=ALPHA&to=OMEGA&at=08:00')->assertOk()->assertSee('Leaving Mon 8:00 AM');
+    }
+
     public function test_the_map_data_escapes_station_names(): void
     {
         Station::find('A1')->update(['name' => '<b>ALPHA</b>']);

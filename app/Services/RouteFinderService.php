@@ -33,6 +33,7 @@ class RouteFinderService
 
     /**
      * For each line that serves the destination, find its fastest journey and the one with fewest transfers, fastest first.
+     * Plus the plain fastest journey, which may simply be a walk to a station next door.
      */
     public function options(string $fromName, string $toName, CarbonInterface $at): array
     {
@@ -41,9 +42,15 @@ class RouteFinderService
             ->distinct()
             ->pluck('line_id')
             ->crossJoin([0, static::FEWEST_TRANSFERS_PENALTY_SECONDS])
+            ->push([null, 0])
             ->map(fn ($pair) => $this->find($fromName, $toName, $at, $pair[0], $pair[1]))
             ->filter()
             ->keyBy('signature');
+
+        // A station within walking distance needs no train, and the train options there are detours
+        if ($options->has('')) {
+            $options = $options->only('');
+        }
 
         $minTransfers = $options->min('transfers');
 
@@ -111,10 +118,13 @@ class RouteFinderService
 
                 $wait = 0;
                 $penalty = 0;
+                $headway = null;
                 $boarding = $edge['ride'] && $edge['ride'] !== $arrivedOn;
 
                 if ($boarding) {
-                    $wait = intdiv($this->headway($edge['line_id'], $edge['direction_id']) ?? static::UNKNOWN_HEADWAY_SECONDS, 2);
+                    // How often the train runs when we reach its platform, not when the journey starts
+                    $headway = $this->headway($edge['line_id'], $edge['direction_id'], $time[$state]);
+                    $wait = intdiv($headway ?? static::UNKNOWN_HEADWAY_SECONDS, 2);
                     $penalty = $boardings[$state] > 0 ? $transferPenalty : 0;
                 }
 
@@ -125,7 +135,7 @@ class RouteFinderService
                     $dist[$next] = $cost;
                     $time[$next] = $time[$state] + $wait + $edge['seconds'];
                     $boardings[$next] = $boardings[$state] + ($boarding ? 1 : 0);
-                    $prev[$next] = ['state' => $state, 'from' => $id, 'edge' => $edge, 'wait' => $wait];
+                    $prev[$next] = ['state' => $state, 'from' => $id, 'edge' => $edge, 'wait' => $wait, 'headway' => $headway];
                     $queue->insert($next, -$cost);
                 }
             }
@@ -257,7 +267,7 @@ class RouteFinderService
                     'ride' => $edge['ride'],
                     'line' => $this->lines[$edge['line_id']],
                     'headsign' => $edge['headsign'],
-                    'headway_seconds' => $this->headway($edge['line_id'], $edge['direction_id']),
+                    'headway_seconds' => $step['headway'],
                     'wait_seconds' => $step['wait'],
                     'from' => $this->stations[$step['from']],
                     'to' => $this->stations[$edge['to']],
@@ -287,11 +297,12 @@ class RouteFinderService
     }
 
     /**
-     * Get the headway of a line and direction at the journey time, or null outside operating hours.
+     * Get the headway of a line and direction $elapsed seconds into the journey, or null outside operating hours.
      */
-    protected function headway(string $lineId, int $directionId): null|int
+    protected function headway(string $lineId, int $directionId, int $elapsed): null|int
     {
-        $seconds = $this->at->secondsSinceMidnight();
+        // Past midnight this passes the last service of the day, so it finds none
+        $seconds = $this->at->secondsSinceMidnight() + $elapsed;
 
         return $this->headways->first(
             fn ($headway) => $headway->line_id === $lineId &&

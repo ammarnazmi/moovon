@@ -25,6 +25,11 @@ class JourneyController extends Controller
         $now = now('Asia/Kuala_Lumpur');
         $at = isset($validated['at']) ? $now->copy()->setTimeFromTimeString($validated['at']) : $now;
 
+        // A time well before now means tomorrow, e.g. planning the morning commute at night
+        if ($at->lt($now->copy()->subHour())) {
+            $at->addDay();
+        }
+
         $journeys = isset($validated['from'], $validated['to'])
             ? $finder->options($validated['from'], $validated['to'], $at)
             : [];
