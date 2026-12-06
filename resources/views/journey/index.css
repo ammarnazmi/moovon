@@ -32,7 +32,14 @@
 }
 
 .search-leave {
-    flex: 0 1 220px;
+    flex: 0 1 260px;
+}
+
+.search-leave-arrow {
+    flex-shrink: 0;
+    margin-right: 8px;
+    color: #6B7280;
+    pointer-events: none;
 }
 
 .search-label {
@@ -61,8 +68,7 @@
     box-shadow: 0 0 0 3px rgba(43, 63, 214, 0.2);
 }
 
-.search-field.is-invalid,
-.search-select.is-invalid {
+.search-field.is-invalid {
     border-color: #DC3545;
 }
 
@@ -100,7 +106,10 @@
     width: auto !important;
 }
 
-.search-field .select2-container--bootstrap4 .select2-selection {
+/* The field draws the border and focus glow, so select2's own box never shows, even when open */
+.search-field .select2-container--bootstrap4 .select2-selection,
+.search-field .select2-container--bootstrap4.select2-container--focus .select2-selection,
+.search-field .select2-container--bootstrap4.select2-container--open .select2-selection {
     height: 50px;
     border: 0;
     background: transparent;
@@ -146,17 +155,6 @@
 
 .search-swap:hover {
     background: #F3F4F6;
-}
-
-.search-select {
-    width: 100%;
-    height: 52px;
-    padding: 0 12px;
-    border: 1px solid #D1D5DB;
-    border-radius: 10px;
-    background: #FFFFFF;
-    color: #0F172A;
-    font: 600 15px Inter, sans-serif;
 }
 
 .search-submit {
@@ -227,9 +225,28 @@
     }
 }
 
+/* x-transition classes: an opened card's steps and a stop list fade and slide down into place */
+.reveal {
+    transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+}
+
+.reveal-from {
+    opacity: 0;
+    transform: translateY(-8px);
+}
+
+.reveal-to {
+    opacity: 1;
+    transform: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .journey-main {
         animation: none;
+    }
+
+    .reveal {
+        transition: none;
     }
 
     .spinner {
@@ -238,7 +255,6 @@
 }
 
 .search-swap:focus-visible,
-.search-select:focus-visible,
 .search-submit:focus-visible,
 .link-button:focus-visible,
 .route-tab:focus-visible,
@@ -288,7 +304,7 @@
     display: none;
 }
 
-/* Relative so a collapsed card's "See steps" stretched-link covers the whole card */
+/* Relative so a collapsed card's "Show steps" stretched-link covers the whole card */
 .route-card {
     position: relative;
     padding: 20px 24px;
@@ -357,6 +373,11 @@
 .pill-transfers {
     background: #E0E7FF;
     color: #1E2DA8;
+}
+
+.pill-warning {
+    background: #FEF3C7;
+    color: #92400E;
 }
 
 .route-via {
@@ -729,7 +750,8 @@
 }
 
 /* Phones and small tablets: the mobile mockup */
-@media (max-width: 991.98px) {
+/* Up to 1180px the desktop form row and the map beside the results don't fit */
+@media (max-width: 1179.98px) {
     .search-band {
         padding: 16px 16px 20px;
     }
@@ -783,9 +805,9 @@
         display: none;
     }
 
-    /* No line icons here, so the box is already wide: the list matches it (its min-width) and wraps long names */
+    /* At least as wide as its field, wrapping long names; never past the screen (the fields start at most ~53px in) */
     .select2-dropdown {
-        width: 0 !important;
+        max-width: calc(100vw - 64px);
     }
 
     .select2-results__option {
@@ -807,17 +829,31 @@
         flex: 1 1 160px;
     }
 
-    .search-select {
+    .search-leave .search-field {
         height: 44px;
+        padding: 0 6px 0 16px;
         border-color: rgba(255, 255, 255, 0.25);
         border-radius: 999px;
-        background: transparent;
         color: #FFFFFF;
-        font-size: 13px;
     }
 
-    .search-select option {
-        color: #0F172A;
+    .search-leave .search-field .select2-container--bootstrap4 .select2-selection {
+        height: 44px;
+    }
+
+    .search-leave .search-field .select2-container--bootstrap4 .select2-selection--single .select2-selection__rendered {
+        color: #FFFFFF;
+        font-size: 13px;
+        line-height: 44px;
+    }
+
+    .search-leave-clock {
+        display: none;
+    }
+
+    .search-leave-arrow {
+        width: 14px;
+        color: #FFFFFF;
     }
 
     .search-submit {
@@ -850,8 +886,11 @@
 
     .route-tabs {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-columns: minmax(120px, 1fr);
+        grid-auto-flow: column;
         gap: 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
     }
 
     .route-tab {
@@ -870,6 +909,7 @@
 
     .route-tab-top {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 4px;

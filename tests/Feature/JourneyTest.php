@@ -151,7 +151,22 @@ class JourneyTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-06 22:00', 'Asia/Kuala_Lumpur'));
 
         // Sunday night, leaving 08:00 is Monday morning
-        $this->get('/?from=ALPHA&to=OMEGA&at=08:00')->assertOk()->assertSee('Leaving Mon 8:00 AM');
+        $this->get('/?from=ALPHA&to=OMEGA&at=08:00')->assertOk()->assertSee('Leaving Mon 8:00 AM')
+            ->assertSee('Tomorrow · 8:00 AM')->assertSee('Today · 9:30 PM');
+    }
+
+    public function test_form_errors_keep_the_picked_stations_and_explain_themselves(): void
+    {
+        // Sent back to the previous search, the fields must still show what was picked
+        $html = $this->from('/?from=ALPHA&to=OMEGA')->followingRedirects()->get('/?from=ALPHA&to=ALPHA')
+            ->assertSee('Choose a different station from where you start.')
+            ->getContent();
+
+        // Both fields show ALPHA again, and the earlier OMEGA isn't picked
+        $this->assertSame(2, preg_match_all('/<option value="ALPHA"[^>]* selected>/', $html));
+        $this->assertSame(0, preg_match_all('/<option value="OMEGA"[^>]* selected>/', $html));
+
+        $this->get('/?from=&to=OMEGA')->assertSessionHasErrors(['from' => 'Choose the station you start from.']);
     }
 
     public function test_the_map_data_escapes_station_names(): void

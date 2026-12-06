@@ -53,9 +53,11 @@ class RouteFinderService
         }
 
         $minTransfers = $options->min('transfers');
+        // A badge every option shares tells nothing apart
+        $tied = $options->pluck('transfers')->unique()->count() === 1;
 
         return $options
-            ->map(fn ($option) => $option + ['fewest_transfers' => $option['transfers'] === $minTransfers])
+            ->map(fn ($option) => $option + ['fewest_transfers' => !$tied && $option['transfers'] === $minTransfers])
             ->sortBy('total_seconds')
             ->values()
             ->all();
