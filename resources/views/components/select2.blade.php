@@ -1,7 +1,8 @@
-{{-- Same API as onpay-next's <x-select2>: options are value => label --}}
+{{-- Same API as onpay-next's <x-select2>: options are value => label; keywords are value => extra words to search by --}}
 @props([
     'name' => null,
     'options' => [],
+    'keywords' => [],
     'placeholder' => null,
     'selected' => null,
     'clearable' => false,
@@ -11,13 +12,13 @@
     name="{{ $name }}"
     {{ $attributes->merge(['id' => $name, 'style' => 'width: 100%']) }}
     x-data
-    x-init="const classes = [...$el.classList]; $($el).select2({ theme: 'bootstrap4', placeholder: @js($placeholder), allowClear: @js($clearable) }); $el.nextElementSibling.classList.add(...classes)"
+    x-init="const classes = [...$el.classList]; $($el).select2({ theme: 'bootstrap4', matcher: select2WordMatcher, placeholder: @js($placeholder), allowClear: @js($clearable) }); $el.nextElementSibling.classList.add(...classes)"
 >
     @if ($placeholder)
         <option value=""></option>
     @endif
     @foreach ($options as $value => $label)
-        <option value="{{ $value }}" @selected((string) $selected === (string) $value)>{{ $label }}</option>
+        <option value="{{ $value }}" @if (isset($keywords[$value])) data-keywords="{{ $keywords[$value] }}" @endif @selected((string) $selected === (string) $value)>{{ $label }}</option>
     @endforeach
     {{ $slot }}
 </select>
@@ -31,5 +32,14 @@
     @push('js')
         <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.slim.min.js" integrity="sha384-5AkRS45j4ukf+JbWAfHL8P4onPA9p0KwwP7pUdjSQA3ss9edbJUJc/XcYAiheSSz" crossorigin="anonymous"></script>
         <script src="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/js/select2.min.js" integrity="sha384-JnbsSLBmv2/R0fUmF2XYIcAEMPHEAO51Gitn9IjL4l89uFTIgtLF1+jqIqqd9FSk" crossorigin="anonymous"></script>
+        <script>
+            // Every typed word must appear somewhere in the label or the option's data-keywords, in any order
+            function select2WordMatcher(params, data) {
+                const words = (params.term || '').toLowerCase().split(/\s+/).filter(Boolean);
+                const text = `${data.text} ${data.element?.dataset.keywords || ''}`.toLowerCase();
+
+                return words.every((word) => text.includes(word)) ? data : null;
+            }
+        </script>
     @endpush
 @endonce

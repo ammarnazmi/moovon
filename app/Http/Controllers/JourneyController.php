@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Line;
 use App\Models\Station;
 use App\Services\RouteFinderService;
 use Illuminate\Http\Request;
@@ -27,15 +28,19 @@ class JourneyController extends Controller
             return response()->json(['journeys' => $journeys]);
         }
 
-        $places = Station::query()
+        $stationsByName = Station::query()
             ->with('line')
             ->get()
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
-            ->groupBy('name')
-            ->map(fn ($stations, $name) => $name . ' (' . $stations->pluck('line.code')->unique()->implode(', ') . ')');
+            ->groupBy('name');
+        $places = $stationsByName->map(fn ($stations, $name) => $name . ' (' . $stations->pluck('line.code')->unique()->implode(', ') . ')');
+        // Hidden search words, so "ERL Salak Tinggi" or "Kelana Jaya Masjid" finds the station
+        $keywords = $stationsByName->map(fn ($stations) => $stations->map(fn ($station) => "{$station->line->category} {$station->line->name}")->unique()->implode(' '));
 
         return view('journey.index', [
             'places' => $places,
+            'keywords' => $keywords,
+            'lines' => Line::query()->orderBy('category')->orderBy('name')->get(),
             'journeys' => $journeys,
             'searched' => isset($validated['from'], $validated['to']),
         ]);
