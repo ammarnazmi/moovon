@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: moovon
+    runtime: docker
+    plan: free
+    healthCheckPath: /up
+    envVars:
+      - key: APP_NAME
+        value: Moovon
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: LOG_CHANNEL
+        value: stderr
+      # Paste the output of `php artisan key:generate --show` when Render asks
+      - key: APP_KEY
+        sync: false
