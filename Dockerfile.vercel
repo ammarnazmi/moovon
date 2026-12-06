@@ -1,0 +1,39 @@
+# Vercel container image. Builds like ./Dockerfile (Render), keep the two in step,
+# but starts FrankenPHP directly: Vercel starts containers on demand, so nothing slow runs at startup.
+FROM dunglas/frankenphp:1-php8.3
+
+RUN install-php-extensions zip opcache
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /app
+
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
+
+COPY . .
+RUN mkdir -p storage/logs storage/framework/cache/data storage/framework/sessions storage/framework/views bootstrap/cache \
+    && composer dump-autoload --optimize --no-dev \
+    && php artisan package:discover
+
+# The timetables live in the image; the weekly GitHub Action redeploys without the build cache to refresh them
+RUN touch database/database.sqlite \
+    && php artisan migrate --force \
+    && php artisan gtfs:import
+
+# Config is not cached here: it would freeze build-time env vars, and APP_KEY only arrives at runtime
+RUN php artisan route:cache \
+    && php artisan view:cache \
+    && php artisan event:cache
+
+# Vercel sends traffic to port 80 unless the project sets PORT.
+# Sessions live in an encrypted cookie, since instances share no disk (validation errors need a session).
+ENV PORT=80 \
+    APP_ENV=production \
+    APP_DEBUG=false \
+    LOG_CHANNEL=stderr \
+    SESSION_DRIVER=cookie \
+    CACHE_STORE=array \
+    QUEUE_CONNECTION=sync
+
+CMD ["frankenphp", "run", "--config", "/app/docker/Caddyfile"]

@@ -1,0 +1,22 @@
+name: Refresh timetables
+
+# Vercel has no scheduler, so redeploy weekly: the image build runs gtfs:import with fresh data.
+# Same time as the Render/local schedule in routes/console.php: Monday 04:00 Malaysia time (Sunday 20:00 UTC).
+on:
+  schedule:
+    - cron: '0 20 * * 0'
+  workflow_dispatch:
+
+jobs:
+  redeploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger a Vercel production deploy without the build cache
+        env:
+          DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "Add the VERCEL_DEPLOY_HOOK secret (Vercel > Settings > Git > Deploy Hooks) to enable this."
+            exit 1
+          fi
+          curl --fail --silent --show-error -X POST "${DEPLOY_HOOK}?buildCache=false"
