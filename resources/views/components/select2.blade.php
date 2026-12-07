@@ -1,4 +1,4 @@
-{{-- Like onpay-next's <x-select2> (options are value => label), plus keywords: value => extra words to search by, and selectionLabels: value => shorter text shown once picked --}}
+{{-- options are value => label; keywords are value => extra words to search by; selectionLabels are value => shorter text shown once picked --}}
 @props([
     'name' => null,
     'options' => [],
