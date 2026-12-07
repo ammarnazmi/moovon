@@ -19,4 +19,6 @@ jobs:
             echo "Add the VERCEL_DEPLOY_HOOK secret (Vercel > Settings > Git > Deploy Hooks) to enable this."
             exit 1
           fi
+          # A pasted secret can carry a trailing newline, which curl rejects
+          DEPLOY_HOOK=$(printf '%s' "$DEPLOY_HOOK" | tr -d '[:space:]')
           curl --fail --silent --show-error -X POST "${DEPLOY_HOOK}?buildCache=false"
