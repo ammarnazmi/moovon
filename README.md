@@ -4,8 +4,6 @@ A journey planner for the Klang Valley rail network: LRT, MRT, Monorail, BRT, KT
 
 Pick a start station, a destination and a time to leave. Moovon shows a few route options. Each option has every ride, wait and walk between platforms, the direction to travel ("towards Sentul Timur") and a map.
 
-Live: https://moovon-nine.vercel.app
-
 ## Features
 
 - **Route options:** the fastest route, plus the best route on each line that serves the start or the destination, and the one with fewest transfers.
