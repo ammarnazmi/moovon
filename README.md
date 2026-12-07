@@ -1,58 +1,86 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Moovon
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A journey planner for the Klang Valley rail network: LRT, MRT, Monorail, BRT, KTM Komuter and the ERL (KLIA Ekspres and KLIA Transit).
 
-## About Laravel
+Pick a start station, a destination and a time to leave. Moovon shows a few route options. Each option has every ride, wait and walk between platforms, the direction to travel ("towards Sentul Timur") and a map.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Live: https://moovon-nine.vercel.app
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Features
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- **Route options:** the fastest route, plus the best route on each line that serves the start or the destination, and the one with fewest transfers.
+- **Sort** by fastest or by fewest transfers.
+- **Realistic waits:** each train's wait is half its headway (time between trains) at the moment you reach the platform, so late-night trips are slower than peak-hour ones.
+- **Station search** by name, or by line name (`Kelana Masjid` finds Masjid Jamek).
+- **Map** of the chosen route, drawn with Leaflet and OpenStreetMap.
+- **Phone layout:** route cards you can swipe between.
 
-## Learning Laravel
+## How it works
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+| Part | Where |
+|---|---|
+| Timetable import | `app/Console/Commands/GtfsImportCommand.php` downloads GTFS files from data.gov.my and stores lines, stations, segments (station to next station) and headways in SQLite. |
+| ERL data | `database/seeders/ErlSeeder.php`. data.gov.my has no ERL feed, so its times are typed in from kliaekspres.com. |
+| Route finding | `app/Services/RouteFinderService.php`. Dijkstra's shortest path over stations, counting ride time, waits and walks between nearby platforms (up to 350 m). |
+| Page | `app/Http/Controllers/JourneyController.php` and `resources/views/journey/`. Blade, Bootstrap 4, Alpine.js and select2, all from CDNs, so there is no front-end build step. |
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+The route network is cached after the import. Run `php artisan gtfs:import` again whenever the data changes.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+## Requirements
 
-## Agentic Development
+- PHP 8.3 or newer, with the `zip` and `pdo_sqlite` extensions
+- Composer
+- Internet access for the first import (data.gov.my)
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Setup
 
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```sh
+git clone https://github.com/ammarnazmi/moovon.git
+cd moovon
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate
+php artisan gtfs:import
+php artisan serve
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Then open http://localhost:8000.
 
-## Contributing
+## Keeping timetables fresh
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+- **Locally or on a server with a scheduler:** `routes/console.php` runs `gtfs:import` every Monday at 04:00 Malaysia time. Run `php artisan schedule:work`, or add the usual `schedule:run` cron entry.
+- **Vercel:** there is no scheduler, so `.github/workflows/refresh-timetables.yml` redeploys every week and the build imports fresh data. It needs a `VERCEL_DEPLOY_HOOK` secret in the GitHub repo (Vercel → Settings → Git → Deploy Hooks).
+- **ERL:** when ERL changes its timetable, update `ErlSeeder.php` by hand.
 
-## Code of Conduct
+## Tests
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```sh
+php artisan test
+vendor/bin/pint --test
+```
 
-## Security Vulnerabilities
+## Deployment
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### Vercel (current)
+
+`vercel.json` builds `Dockerfile.vercel` as a container. The image runs the migrations and `gtfs:import` while it builds, so the timetables ship inside it. Sessions are kept in an encrypted cookie, because instances share no disk.
+
+Set `APP_KEY` in the Vercel project's environment variables. Get a key with `php artisan key:generate --show`.
+
+### Render
+
+`render.yaml` and `Dockerfile` deploy to Render's free plan. `docker/start.sh` refreshes the timetables each time the instance starts. Keep the two Dockerfiles in step.
+
+## Data
+
+- Rapid Rail and KTM Komuter: [data.gov.my](https://data.gov.my) GTFS Static (Prasarana and KTMB)
+- ERL: [kliaekspres.com](https://www.kliaekspres.com)
+- Map: © OpenStreetMap contributors
+
+Times are estimates from published schedules, not live train positions. The feeds have no platform numbers, so Moovon shows the line and direction instead.
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+MIT. See [LICENSE](LICENSE).
